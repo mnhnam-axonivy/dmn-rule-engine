@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check and package
+        run: |
+          corepack enable
+          pnpm install
+          pnpm run check
+          pnpm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          retention-days: 5
+          path: extension/*.vsix

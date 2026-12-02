@@ -1,0 +1,12 @@
+packages:
+  - extension
+minimumReleaseAgeExclude:
+  - '@axonivy/*'
+publicHoistPattern:
+  - eslint
+registries:
+  '@axonivy': 'https://npmjs-registry.ivyteam.ch/'
+allowBuilds:
+  esbuild: false
+  '@vscode/vsce-sign': false
+  keytar: false
