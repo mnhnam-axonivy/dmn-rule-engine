@@ -4,6 +4,14 @@ A VS Code extension for DMN rules in Axon Ivy projects, next to the Axon Ivy Des
 
 It requires the Axon Ivy Designer extension (`axonivy.vscode-designer-14`) and adds to its menus.
 
+## The DMN file
+
+`extension/src/dmn` writes a DMN 1.5 file with one decision table, hit policy FIRST and a placeholder row:
+
+- The input data class is one input data, e.g. `invoice` of type `tInvoice`, with a column per value down through the data classes it contains: `invoice.customer.tier`. A list, or a data class met again, is one column.
+- The output data class types the result of the decision, with a column per field. A single output field is the result itself.
+- Each data class is a type with a component per field, each list a collection type: `tInvoiceLineList`. Values are texts, numbers, truth values, dates and times.
+
 ## Development
 
 Node.js 24 and pnpm.
