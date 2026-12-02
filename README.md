@@ -8,6 +8,10 @@ It requires the Axon Ivy Designer extension (`axonivy.vscode-designer-14`) and a
 
 **Axon Ivy > New > New DMN Rule** in the menu of a file of a project, or **Axon Ivy: New DMN Rule** in the command palette, asks for the project and a name, writes `dmn/<name>.dmn` with a default table and opens it. The name follows the rule of the Designer for artifact ids, e.g. `member-discount`.
 
+## The data classes
+
+`extension/src/data-classes` reads the data classes from the files, without the engine: the `.d.json` files under `dataclass` and `dialog` of the project and of the workspace projects it requires, found by the dependencies of their `pom.xml`. A project that is only a packed `.iar` is not read. A field without a type is a String, and a `java.lang` or `java.math` type is named without its package, as the engine names it.
+
 ## The DMN file
 
 `extension/src/dmn` writes a DMN 1.5 file with one decision table, hit policy FIRST and a placeholder row:
