@@ -2,5 +2,10 @@ import { defineConfig } from '@x18n/cli';
 
 export default defineConfig({
   sourceLocale: 'en',
-  resources: [{ pattern: 'extension/package.nls.{locale}.{ext}' }, { pattern: 'extension/package.nls.{ext}' }]
+  resources: [
+    { pattern: 'extension/l10n/bundle.l10n.{locale}.{ext}' },
+    { pattern: 'extension/l10n/bundle.l10n.{ext}' },
+    { pattern: 'extension/package.nls.{locale}.{ext}' },
+    { pattern: 'extension/package.nls.{ext}' }
+  ]
 });
