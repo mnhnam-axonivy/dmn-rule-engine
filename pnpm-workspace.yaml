@@ -1,5 +1,6 @@
 packages:
   - extension
+  - webview
 minimumReleaseAgeExclude:
   - '@axonivy/*'
 publicHoistPattern:

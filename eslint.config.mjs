@@ -2,6 +2,8 @@ import config from '@axonivy/eslint-config';
 
 export default config.defineConfig(
   ...config.base,
+  ...config.i18n,
+  ...config.tailwind('webview/src/index.css', import.meta.dirname),
   {
     name: 'typescript-eslint',
     languageOptions: {

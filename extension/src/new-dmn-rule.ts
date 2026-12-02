@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
-import { commands, l10n, Uri, window, workspace } from 'vscode';
+import { l10n, Uri, window, workspace } from 'vscode';
 import { generateTemplate } from './dmn/dmn-generator';
 import { ivyProjects } from './ivy-projects';
+import type { RuleFile } from './page/dmn-rule-page';
 import { projectOf } from './project-paths';
 import { isRuleName } from './rule-name';
 
@@ -34,8 +35,8 @@ const chooseProject = async (selected?: Uri) => {
   return picked?.project;
 };
 
-/** Writes dmn/<name>.dmn into the project with a default table and opens it. */
-export const newDmnRule = async (selected?: unknown) => {
+/** Writes dmn/<name>.dmn into the project with a default table, then opens the page to choose its data classes. */
+export const newDmnRule = async (selected: unknown, openPage: (rule: RuleFile) => void) => {
   const project = await chooseProject(selected instanceof Uri ? selected : undefined);
   if (!project) {
     return;
@@ -51,5 +52,5 @@ export const newDmnRule = async (selected?: unknown) => {
   const rule = dmnRuleUri(project, name);
   await workspace.fs.createDirectory(Uri.joinPath(Uri.file(project), DMN_FOLDER));
   await workspace.fs.writeFile(rule, new TextEncoder().encode(generateTemplate(name)));
-  await commands.executeCommand('vscode.open', rule);
+  openPage({ uri: rule, model: name, project });
 };
