@@ -9,11 +9,7 @@ import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 
 import ch.ivyteam.ivy.environment.Ivy;
 
-/**
- * What a Business Rule Task evaluates: a decision of a model, or all decisions of the model.
- *
- * @param decision null for all decisions of the model
- */
+/** @param decision null for all decisions of the model */
 record RuleSelection(String model, String decision) {
 
   private interface Errors {
@@ -29,10 +25,9 @@ record RuleSelection(String model, String decision) {
     String ONLY_ONE = "Only one decision is evaluated. Using %s and ignoring the others of %s";
   }
 
-  /** The value of the decision dropdown that asked for a generated file, before files were created in the menu. */
+  /** Legacy dropdown value of 'New DMN...'. */
   private static final String NEW_DMN = "#create";
 
-  /** @return the first entry selected in the decision dropdown of the element */
   static RuleSelection of(RuleTaskElement element) {
     List<String> selected = element.selectedDecisions();
     String value = selected.isEmpty() ? "" : StringUtils.trimToEmpty(selected.get(0));
@@ -63,25 +58,19 @@ record RuleSelection(String model, String decision) {
     return Conf.outputKey(choice(), decisionName, output);
   }
 
-  /** @return what the element evaluates, for a message */
   String described() {
     return decision == null ? "the model '" + model + "'" : "the decision '" + decision + "' in model '" + model + "'";
   }
 
-  /** @return the selected decisions of the model: the one, or all of them */
   List<DmnModelInfo.Decision> decisions(DmnModelInfo info) {
     return decision == null ? info.decisions() : info.decision(decision).map(List::of).orElse(List.of());
   }
 
-  /**
-   * @return the inputs the selected decisions need in the version. The version may not be the file of the project: a
-   *         version that a rule owner activated in the Portal stays active, and may need other inputs.
-   */
+  /** A rule owner's active version may need other inputs than the project file. */
   List<String> inputNames(ModelVersion version, DmnModelInfo info) {
     return inputNames(Errors.VERSION.formatted(version.version(), model), info);
   }
 
-  /** @return the inputs the selected decisions need in the file of the project, which a decision service holds */
   List<String> inputNames(DmnModelInfo info) {
     return inputNames(Errors.FILE.formatted(model), info);
   }

@@ -19,11 +19,7 @@ import ch.ivyteam.ivy.bpm.engine.client.element.BpmProcess;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import tools.jackson.databind.JsonNode;
 
-/**
- * The callable InvoicePricing of the demo: the lines are summed, the Business Rule Task maps the customer tier and
- * the order amount to the runtime and the discount back into the invoice, where it is applied. The runtime is
- * {@link MockDmnEngine}, answering what the DMN engine answers for the sample invoice.
- */
+/** The callable InvoicePricing of the demo, with {@link MockDmnEngine} answering for the sample invoice. */
 @IvyProcessTest(enableWebServer = true)
 class TestInvoicePricing {
 

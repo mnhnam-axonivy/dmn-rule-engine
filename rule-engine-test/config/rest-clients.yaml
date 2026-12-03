@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://json-schema.axonivy.com/14.0/config/rest-clients.json
 RestClients:
-  # Stand-ins for external DMN engines, served by this project: see MockJitRunner and MockDecisionService
+  # mocks of the external engines, served by this project
   jitRunnerMock:
     Url: '{ivy.app.baseurl}/api/jitRunnerMock'
   decisionServiceMock:

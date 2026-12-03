@@ -11,7 +11,7 @@
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <!-- the release of Apache KIE of the connector, and the Quarkus it is built with -->
+    <!-- same KIE release as rule-engine-jit -->
     <kie.version>10.2.0</kie.version>
     <quarkus.version>3.27.2</quarkus.version>
   </properties>

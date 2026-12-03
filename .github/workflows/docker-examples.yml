@@ -1,6 +1,5 @@
 name: Docker examples
 
-# builds and starts the DMN engines of docker-examples, and checks them with the model of the demo
 on:
   push:
     branches: [main]

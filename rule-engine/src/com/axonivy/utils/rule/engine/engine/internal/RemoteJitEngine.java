@@ -11,11 +11,7 @@ import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.core.GenericType;
 import jakarta.ws.rs.core.MediaType;
 
-/**
- * The JIT executor of Apache KIE in a container, e.g. the image apache/incubator-kie-kogito-jit-runner: it compiles the
- * DMN file of each call, <code>POST /jitdmn/dmnresult</code> and <code>POST /jitdmn/validate</code>, and keeps
- * nothing.
- */
+/** A KIE JIT runner container: compiles the DMN file of each call and keeps nothing. */
 public final class RemoteJitEngine implements DmnEngine {
 
   private final RemoteCalls calls;

@@ -15,10 +15,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * Stand-in for the JIT executor of Apache KIE in a container: its endpoints over HTTP, with the answers and calls of
- * {@link MockDmnEngine}. The connector finds it at {@link #url()} as an external JIT executor.
- */
+/** JIT runner mock over HTTP, answering through {@link MockDmnEngine}. */
 @Path(MockJitRunner.PATH)
 @PermitAll // the connector calls without an Ivy session
 public class MockJitRunner {
@@ -26,7 +23,6 @@ public class MockJitRunner {
   public static final String PATH = "jitRunnerMock";
   private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
-  /** @return the URL of the stand-in, to be used as RuleEngine.Url */
   public static String url() {
     return Ivy.rest().client(PATH).getUri().toASCIIString();
   }
@@ -67,7 +63,7 @@ public class MockJitRunner {
     return Response.ok(json, MediaType.APPLICATION_JSON).build();
   }
 
-  /** The JIT executor answers 400 with the message of the DMN engine for a file it cannot read. */
+  /** Like the JIT runner: 400 for a file it cannot read. */
   private static Response unreadable(RuleEngineApiException ex) {
     return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(ex.getMessage()).build();
   }

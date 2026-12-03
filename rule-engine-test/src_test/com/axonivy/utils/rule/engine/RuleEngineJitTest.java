@@ -35,16 +35,12 @@ import ch.ivyteam.ivy.bpm.engine.client.BpmClient;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.scripting.objects.Date;
 
-/**
- * End to end with the real DMN engine, the Kogito JIT executor: Ivy process, Business Rule Task and the versions in the
- * file area of the application. The discount of the demo invoice is decided by dmn/invoice-discount.dmn of
- * rule-engine-demo.
- */
+/** End to end with the KIE engine of rule-engine-jit and dmn/invoice-discount.dmn of the demo. */
 @IvyProcessTest
 class RuleEngineJitTest {
 
   private static final String DEMO = DiscountTable.MODEL;
-  /** The discount of the rule "Silver customer" in dmn/invoice-discount.dmn, however the editor formatted it. */
+  /** The Silver discount in dmn/invoice-discount.dmn, whatever its formatting. */
   private static final Pattern SILVER =
       Pattern.compile("(?<=<outputEntry id=\"_discount_rule_6_out_1\">\\s{0,40}<text>)2(?=</text>)");
 
@@ -86,10 +82,7 @@ class RuleEngineJitTest {
     assertThat(discount(client, "Gold", 5)).isEqualTo("8 Gold, order of 10,000 or more 9568.00");
   }
 
-  /**
-   * In the Portal a rule owner adds an input the .dmn file of the project does not have. No process maps it: the
-   * version is stored as a draft, does not go live, and the same data is decided as before.
-   */
+  /** No process maps the new input, so the version cannot go live. */
   @Test
   @SuppressWarnings("unchecked")
   void inputAddedInThePortal_staysADraft(BpmClient client) throws IOException {
@@ -109,21 +102,13 @@ class RuleEngineJitTest {
     assertThat(after.getDiscount().intValue()).as("decided by the version of the project").isEqualTo(10);
   }
 
-  /**
-   * A file of New DMN Rule of the VS Code extension in rule-engine-vscode. Its test of the generator,
-   * dmn-generator.test.ts, checks that the generator still writes it.
-   */
+  /** dmn-generator.test.ts of rule-engine-vscode checks that the generator still writes these files. */
   private static String newDmnRuleFile(String name) throws IOException {
     return Files.readString(Project.current().directory().getParent()
         .resolve("rule-engine-vscode/extension/src/dmn/fixtures").resolve(name));
   }
 
-  /**
-   * The table New DMN Rule writes from the data classes TestData and Recommendation, with a rule that reads a value of
-   * every type instead of its placeholder: a date, a date and time, a time, nested data classes and lists. The DMN
-   * engine finds no error; the Business Rule Task gives it the process data as the one input of the model and fills
-   * in.recommendation with the columns of its result.
-   */
+  /** With a rule that reads every type: dates, times, nested data classes and lists. */
   @Test
   void generatedDmn_runsInTheBusinessRuleTask(BpmClient client) throws IOException {
     String generated = newDmnRuleFile("generated-rule.dmn");
@@ -148,14 +133,12 @@ class RuleEngineJitTest {
     assertThat(recommendation.getValidUntil()).as("30 days after the day of in.orderedAt").isEqualTo(new Date(2027, 1, 14));
   }
 
-  /** @return the file with the expression as the output entry of that column of its one rule */
   private static String withOutput(String dmn, int column, String expression) {
     String escaped = expression.replace("&", "&amp;").replace("\"", "&quot;").replace(">", "&gt;");
     return dmn.replaceFirst("(<outputEntry id=\"_rule_output_" + column + "\">\\s*<text>)[^<]*(</text>)",
         "$1" + java.util.regex.Matcher.quoteReplacement(escaped) + "$2");
   }
 
-  /** The default table of New DMN Rule, a text in and a text out: the connector stores it and evaluates it. */
   @Test
   void generatedTemplate_runsInTheConnector() throws IOException {
     ModelDeployer.register(RuleEngine.client(), VersionStore.current(), "template-rule",
@@ -164,7 +147,6 @@ class RuleEngineJitTest {
     assertThat(results).as("the placeholder rule").containsEntry("output", "");
   }
 
-  /** The story of the demo: a rule owner changes a cell, the same invoice is priced otherwise, and back. */
   @Test
   void versionActivatedFromThePortal_isLiveAtOnce_andSurvivesRedeployment(BpmClient client) {
     var initialExecution = TestInvoicePricing.execute(client, InvoiceSamples.standard());
@@ -192,13 +174,13 @@ class RuleEngineJitTest {
     assertThat(DiscountTable.of(draft.version()).rules().get(5).getOutputs()).as("the table the page shows")
         .containsExactly("3", "\"Silver customer\"");
 
-    // the project is deployed again: its file is stored, but the version of the Portal stays active
+    // redeployment
     ModelDeployer.reset();
     var deployed = RuleEngine.deploy(Project.current());
     assertThat(deployed).extracting(ModelVersion::model).contains(DEMO, "discount");
     assertThat(silverDiscount(client)).as("redeployment does not overwrite the version of the Portal").isEqualTo(3);
 
-    // rollback: the previous version is active again
+    // rollback
     ModelVersion rolledBack = RuleEngine.rollback(DEMO, "rule.approver");
     assertThat(rolledBack.version()).isEqualTo(projectVersion);
     assertThat(silverDiscount(client)).isEqualTo(2);
@@ -240,7 +222,7 @@ class RuleEngineJitTest {
         });
   }
 
-  /** @return percent, reason and total of the sample invoice with this tier and this many laptops */
+  /** @return percent, reason and total of the sample invoice */
   private static String discount(BpmClient client, String tier, int laptops) {
     Invoice sample = InvoiceSamples.standard();
     sample.setCustomerTier(tier);

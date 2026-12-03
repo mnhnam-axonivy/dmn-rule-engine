@@ -27,12 +27,8 @@ import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 
 /**
- * The DMN engine of the Kogito JIT executor (Apache KIE) in this JVM. Like the executor, it evaluates all decisions of
- * the DMN file each call carries, and it checks a file as its <code>/jitdmn/validate</code> does. Unlike the
- * executor, it keeps the files it compiled, by their content: a version is compiled once, not with every call.
- *
- * <p>The connector finds it in the application by the callable sub process <code>RuleEngineJit/ruleEngineJit()</code>
- * of this project, which answers {@link #instance()}.</p>
+ * The KIE JIT executor in this JVM, handed to rule-engine by the callable sub process ruleEngineJit(). Unlike the JIT
+ * runner, it keeps the compiled files, by content.
  */
 public final class JitDmnEngine implements DmnEngine {
 
@@ -40,19 +36,18 @@ public final class JitDmnEngine implements DmnEngine {
     String UNREADABLE_MODEL = "The DMN engine cannot read the model: %s";
   }
 
-  /** How many compiled files are kept: the versions that are evaluated, the oldest unused one goes first. */
   private static final int COMPILED_FILES = 64;
 
   private static final JitDmnEngine INSTANCE = new JitDmnEngine();
 
   private record Compiled(DMNRuntime runtime, DMNModel model) {}
 
-  /** Created on first use, inside {@link #inEngine(Supplier)}. */
+  /** Lazy, so that it is created inside {@link #inEngine(Supplier)}. */
   private static final class Validator {
     static final DMNValidator INSTANCE = DMNValidatorFactory.newValidator(List.of(new ExtendedDMNProfile()));
   }
 
-  /** The compiled files by the fingerprint of their content; access in order, so the least used one is removed. */
+  /** LRU by content hash. */
   private final Map<String, Compiled> compiled = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
     private static final long serialVersionUID = 1L;
 
@@ -64,7 +59,6 @@ public final class JitDmnEngine implements DmnEngine {
 
   private JitDmnEngine() {}
 
-  /** @return the engine of this project, with the files it compiled */
   public static JitDmnEngine instance() {
     return INSTANCE;
   }
@@ -86,7 +80,6 @@ public final class JitDmnEngine implements DmnEngine {
     });
   }
 
-  /** A file that cannot be compiled is not kept: its next call fails the same way. */
   private Compiled compiled(String dmn) {
     String fingerprint = DmnHash.of(dmn == null ? "" : dmn);
     Compiled known = compiled.get(fingerprint);
@@ -116,10 +109,7 @@ public final class JitDmnEngine implements DmnEngine {
     }
   }
 
-  /**
-   * The DMN engine finds its services through the context class loader: the one of this project, which holds the
-   * jars of the engine.
-   */
+  /** KIE finds its services through the context class loader, which must hold its jars. */
   private static <T> T inEngine(Supplier<T> call) {
     var thread = Thread.currentThread();
     var previous = thread.getContextClassLoader();

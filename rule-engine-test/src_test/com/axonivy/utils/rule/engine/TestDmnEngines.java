@@ -34,10 +34,7 @@ import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 import ch.ivyteam.ivy.bpm.engine.client.BpmClient;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 
-/**
- * The DMN engines of the connector: the JIT executor of the project rule-engine-jit, which this application has, and
- * external engines at RuleEngine.Url, here the stand-ins of this project: a JIT executor and a decision service.
- */
+/** rule-engine-jit of this application, and the mocks of this project as external engines. */
 @IvyProcessTest(enableWebServer = true)
 class TestDmnEngines {
 
@@ -72,7 +69,6 @@ class TestDmnEngines {
     assertThat(RuleEngine.client()).extracting(RuleEngineClient::kind).isEqualTo(EngineKind.INTERNAL_JIT);
   }
 
-  /** A JIT executor answers /jitdmn/validate, a decision service has no such endpoint. */
   @Test
   void externalEngine_isAskedWhatItIs() {
     RuleEngineClient jit = external(MockJitRunner.url());
@@ -142,10 +138,6 @@ class TestDmnEngines {
         .hasMessageContaining("holds no model 'unknown'");
   }
 
-  /**
-   * With a decision service, the Business Rule Task evaluates the model the service holds, as the .dmn file of the
-   * project describes it, by the name the file declares. Nothing is stored, and the case remembers "deployed".
-   */
   @Test
   void businessRuleTask_withADecisionService_evaluatesTheModelOfTheService(BpmClient client) {
     MockDecisionService.reset();
@@ -176,7 +168,6 @@ class TestDmnEngines {
     assertThat(result.getErrorMessage()).contains("holds no model 'discount'");
   }
 
-  /** A decision service holds its models: the versions of a JIT executor cannot be changed, the Portal says so. */
   @Test
   @SuppressWarnings("unchecked")
   void decisionService_rulesCannotBeChangedAtRuntime() {

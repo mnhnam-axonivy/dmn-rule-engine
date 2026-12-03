@@ -14,18 +14,14 @@ import com.axonivy.utils.rule.engine.version.entity.VersionStatus;
 
 import ch.ivyteam.ivy.environment.Ivy;
 
-/**
- * The rule in the dialog RuleEditor: its model, the version it was opened from, its DMN, and what the last check or
- * save said. The DMN editor of Apache KIE runs in the browser (rule-editor.js) and hands the DMN over before a check
- * or a save.
- */
+/** The KIE editor runs in the browser (rule-editor.js) and hands the DMN over before a check or a save. */
 public class RuleEditorController implements Serializable {
 
   private static final long serialVersionUID = 1L;
   private static final String CMS = "/Dialogs/com/axonivy/utils/rule/engine/editor/RuleEditor/";
   private static final int MAX_FINDINGS = 12;
 
-  /** A message of the dialog; the severity is one of PrimeFaces: info, warn, error. */
+  /** @param severity as in PrimeFaces: info, warn or error */
   public record Notice(String severity, String text) implements Serializable {}
 
   private final String model;
@@ -42,10 +38,6 @@ public class RuleEditorController implements Serializable {
     this.model = model;
   }
 
-  /**
-   * @param version the version to open; null or 0 opens the active one, or the .dmn file of the project if the model
-   *          is not stored yet
-   */
   public static RuleEditorController open(String model, Integer version) {
     var editor = new RuleEditorController(model);
     if (StringUtils.isBlank(model)) {
@@ -65,7 +57,6 @@ public class RuleEditorController implements Serializable {
     return editor;
   }
 
-  /** A decision service holds its models: the dialog shows the model, but cannot check or save it. */
   private void readOnlyIfTheEngineHoldsTheModels() {
     if (RuleManagement.info().result() instanceof Map<?, ?> info && Boolean.FALSE.equals(info.get("editable"))) {
       editable = false;
@@ -74,7 +65,6 @@ public class RuleEditorController implements Serializable {
     }
   }
 
-  /** Lets the DMN engine check the DMN, without storing it. */
   public void check() {
     start();
     RuleManagementAnswer answer = RuleManagement.validate(dmn);
@@ -92,7 +82,6 @@ public class RuleEditorController implements Serializable {
     findings(validation.get("messages"));
   }
 
-  /** Stores the DMN as a new version: live at once, or as a draft. The DMN engine checks it first. */
   public void save(boolean activate) {
     start();
     RuleManagementAnswer answer = RuleManagement.save(model, dmn, Ivy.session().getSessionUserName(), description, activate);
@@ -104,7 +93,7 @@ public class RuleEditorController implements Serializable {
     int number = ((Number) stored.get("version")).intValue();
     project = null;
     at(number);
-    // a version that changes fields stays a draft, also if it should go live: the processes map the fields of the file
+    // a version that changes fields stays a draft
     List<?> changes = stored.get("fieldChanges") instanceof List<?> list ? list : List.of();
     boolean notLive = activate && !changes.isEmpty();
     String key = Boolean.FALSE.equals(stored.get("created")) ? "Messages/Unchanged"
@@ -118,7 +107,6 @@ public class RuleEditorController implements Serializable {
     saved = true;
   }
 
-  /** @return the version and its status, or the project of a file that is not stored yet */
   public String getState() {
     if (version == null) {
       return project == null ? "" : cms("ProjectFile", project);
@@ -189,13 +177,10 @@ public class RuleEditorController implements Serializable {
     this.description = description;
   }
 
-  /** @return true if the last action stored a version */
   public boolean isSaved() {
     return saved;
   }
 
-  /** @return true if there is a DMN to edit */
-  /** @return whether the rules can be checked and saved: not with a decision service, which holds its models */
   public boolean isEditable() {
     return editable;
   }

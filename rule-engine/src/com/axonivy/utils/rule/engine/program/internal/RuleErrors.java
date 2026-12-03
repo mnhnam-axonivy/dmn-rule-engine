@@ -7,25 +7,18 @@ import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableExcep
 
 import ch.ivyteam.ivy.bpm.error.BpmError;
 
-/**
- * The BPMN errors of the Business Rule Task. Catch them with an Error Boundary Event or an Error Start Event.
- */
+/** BPMN errors of the Business Rule Task. */
 public final class RuleErrors {
 
-  /** The DMN engine did not answer within the timeout. */
   public static final String TIMEOUT = "rule:engine:timeout";
-  /** No DMN engine answers: the external engine at RuleEngine.Url is not reachable, or the application has none. */
   public static final String UNREACHABLE = "rule:engine:unreachable";
-  /** The call was refused or failed: unknown model or decision, invalid DMN file or a failed evaluation. */
+  /** Unknown model or decision, invalid DMN file or failed evaluation. */
   public static final String DMN = "rule:engine:dmn";
-  /** The element is not configured completely or process data cannot be mapped to the decision. */
+  /** Incomplete configuration, or process data that cannot be mapped. */
   public static final String MAPPING = "rule:engine:mapping";
 
-  /** Attribute of the BPMN error: error code, e.g. MODEL_NOT_FOUND or EVALUATION_FAILED. */
   public static final String ATTRIBUTE_CODE = "ruleEngineCode";
-  /** Attribute of the BPMN error: findings of the DMN engine as text. */
   public static final String ATTRIBUTE_DETAILS = "ruleEngineDetails";
-  /** Attribute of the BPMN error: name of the model. */
   public static final String ATTRIBUTE_MODEL = "ruleEngineModel";
 
   private RuleErrors() {}

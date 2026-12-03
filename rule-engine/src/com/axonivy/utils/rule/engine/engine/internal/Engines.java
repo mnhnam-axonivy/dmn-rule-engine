@@ -13,9 +13,8 @@ import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableExcep
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * Finds the DMN engine of the application, see {@link EngineKind}: the JIT executor of the project rule-engine-jit if
- * the application has it, else the external engine at <code>RuleEngine.Url</code>, which tells what it is. What an
- * external engine is, is asked again after a while: another engine may answer at the same URL.
+ * rule-engine-jit if the application has it, else the engine at RuleEngine.Url. Its kind is probed and cached for a
+ * minute, since another engine may come up at the same URL.
  */
 public final class Engines {
 
@@ -31,7 +30,6 @@ public final class Engines {
     String URL_NOT_USED = "; the variable " + RuleEngineConfig.Var.URL + " is not used";
   }
 
-  /** How long what an engine is stays known, in milliseconds. */
   private static final long KIND_KNOWN_FOR = 60_000;
 
   private record Known(EngineKind kind, long since) {}
@@ -41,10 +39,6 @@ public final class Engines {
 
   private Engines() {}
 
-  /**
-   * @throws RuleEngineUnreachableException if the application has no rule-engine-jit and no external engine answers at
-   *           RuleEngine.Url, or the variable is not set
-   */
   public static RuleEngineClient client(RuleEngineConfig config) {
     Optional<DmnEngine> internal = JitProject.engine();
     if (internal.isPresent()) {
@@ -56,10 +50,7 @@ public final class Engines {
     return external(config);
   }
 
-  /**
-   * @return the external engine at the URL of the configuration, whether the application has rule-engine-jit or not
-   * @throws RuleEngineUnreachableException if the URL is not set or nobody answers there
-   */
+  /** Ignores rule-engine-jit. */
   public static RuleEngineClient external(RuleEngineConfig config) {
     String url = config.url();
     if (url == null || url.isBlank()) {
@@ -75,7 +66,6 @@ public final class Engines {
     return client;
   }
 
-  /** Forgets what the engines are, so the next call asks them again. */
   public static void forget() {
     KINDS.clear();
     JitProject.forget();
@@ -93,7 +83,6 @@ public final class Engines {
     return kind;
   }
 
-  /** Once per engine, so the Runtime Log tells which engine evaluates the rules. */
   private static void log(RuleEngineClient client, String remark) {
     String description = client.description();
     if (description.equals(logged)) {
@@ -103,7 +92,7 @@ public final class Engines {
     try {
       Ivy.log().info(Logs.ENGINE.formatted(description, (client.editable() ? Logs.EDITABLE : Logs.NOT_EDITABLE) + remark));
     } catch (RuntimeException ex) {
-      // no log outside of the engine
+      // no Ivy log outside of a request
     }
   }
 }

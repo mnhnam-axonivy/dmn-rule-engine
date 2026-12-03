@@ -1,12 +1,8 @@
 # yaml-language-server: $schema=https://json-schema.axonivy.com/14.0/config/variables.json
 Variables:
   RuleEngine:
-    # The DMN engine. If the application has the project rule-engine-jit, the JIT executor runs inside the Axon Ivy
-    # Engine and this URL is not used. Else the external DMN engine at this URL, e.g. http://localhost:8090:
-    # - a JIT executor of Apache KIE, found by its endpoint /jitdmn/validate: the rules can be edited at runtime;
-    # - any other is a decision service built from the .dmn files: the rules cannot be changed at runtime.
-    # The REST client ruleEngine (rest-clients.yaml) is the place for TLS and authentication.
+    # External DMN engine, e.g. http://localhost:8090; not used if the application has rule-engine-jit.
+    # A JIT executor keeps the rules editable at runtime, a decision service does not.
     Url: ""
-    # Seconds to wait for the result of a decision, before the BPMN error rule:engine:timeout is raised.
-    # Holds for every Business Rule Task of the application.
+    # Seconds a decision may take before the BPMN error rule:engine:timeout.
     TimeoutSeconds: "10"

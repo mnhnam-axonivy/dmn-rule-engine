@@ -24,10 +24,8 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Stand-in for a decision service of Apache KIE, which holds its models: in place of the DMN engine of the connector
- * ({@link #reset()}), and over HTTP at {@link #url()}, with the endpoint <code>POST /{model}/dmnresult</code> and no
- * <code>/jitdmn</code>. Unless a test says otherwise, every model has the decision named like it, which succeeds
- * without a result.
+ * Decision service mock, in-process ({@link #reset()}) or over HTTP ({@link #url()}). By default each model has one
+ * decision named like it, which succeeds without a result.
  */
 @Path(MockDecisionService.PATH)
 @PermitAll // the connector calls without an Ivy session
@@ -38,20 +36,19 @@ public class MockDecisionService implements DecisionService {
   private static final ObjectMapper MAPPER = JsonMapper.builder().build();
   private static final String NO_MODEL = "The DMN engine holds no model '%s'";
 
-  /** @param model the name of the model the connector asked for */
   public record Call(String model, JsonNode input) {}
 
   private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
   private static volatile Function<Call, String> evaluate = MockDecisionService::decisionNamedLikeItsModel;
 
-  /** Puts the stand-in in place of the DMN engine of the connector, with its default answer and without calls. */
+  /** Also makes it the engine of the connector. */
   public static void reset() {
     CALLS.clear();
     evaluate = MockDecisionService::decisionNamedLikeItsModel;
     RuleEngine.decisionService(INSTANCE);
   }
 
-  /** @param handler answers with the JSON of the result, e.g. {@link MockDmnEngine#results(String)}; null: no model */
+  /** @param handler answers the result JSON, or null for an unknown model */
   public static void onEvaluate(Function<Call, String> handler) {
     evaluate = handler;
   }
@@ -60,7 +57,6 @@ public class MockDecisionService implements DecisionService {
     return List.copyOf(CALLS);
   }
 
-  /** @return the URL of the stand-in, to be used as RuleEngine.Url */
   public static String url() {
     return Ivy.rest().client(PATH).getUri().toASCIIString();
   }

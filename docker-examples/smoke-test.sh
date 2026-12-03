@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the two DMN engines of docker-examples with the model invoice-discount of the demo: a Gold customer gets 5 %.
+# Checks both engines with invoice-discount of the demo: a Gold customer gets 5 %.
 #   JIT_URL=http://localhost:8090 DMN_URL=http://localhost:8091 docker-examples/smoke-test.sh
 set -euo pipefail
 
@@ -8,7 +8,7 @@ DMN_URL="${DMN_URL:-http://localhost:8091}"
 MODEL="$(dirname "$0")/../rule-engine-demo/dmn/invoice-discount.dmn"
 INPUT='{"customerTier":"Gold","orderAmount":1500}'
 EXPECTED='"discountPercent":5'
-# the first Python that runs: on Windows, python3 may be a stub of the store
+# on Windows, python3 may be the Store stub
 for PYTHON in python3 python; do
   if "$PYTHON" -c "" > /dev/null 2>&1; then
     break
@@ -37,14 +37,14 @@ check() {
 ready "$JIT_URL"
 ready "$DMN_URL"
 
-# the JIT executor: the DMN file goes with every call
+# the JIT executor gets the DMN file with the call
 jit_request="$("$PYTHON" -c 'import json, sys; print(json.dumps({"model": open(sys.argv[1], encoding="utf-8").read(), "context": json.loads(sys.argv[2])}))' "$MODEL" "$INPUT")"
 check "JIT executor at $JIT_URL" "$(curl -fs -X POST -H 'Content-Type: application/json' --data-binary "$jit_request" "$JIT_URL/jitdmn/dmnresult")"
 
-# the DMN engine: it holds the model, the call names it
+# the decision service gets the model name
 check "DMN engine at $DMN_URL" "$(curl -fs -X POST -H 'Content-Type: application/json' --data-binary "$INPUT" "$DMN_URL/invoice-discount/dmnresult")"
 
-# what the connector asks to tell them apart: only the JIT executor checks a DMN file
+# the probe of the connector's detection
 probe='<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" id="_probe" name="probe" namespace="urn:probe"/>'
 jit_status="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/xml' --data-binary "$probe" "$JIT_URL/jitdmn/validate")"
 dmn_status="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/xml' --data-binary "$probe" "$DMN_URL/jitdmn/validate")"

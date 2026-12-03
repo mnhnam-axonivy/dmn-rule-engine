@@ -7,7 +7,6 @@ import org.kie.dmn.core.internal.utils.MarshallingStubUtils;
 import com.axonivy.utils.rule.engine.engine.DmnResult;
 import com.axonivy.utils.rule.engine.utils.JsonUtils;
 
-/** The result of an evaluation of the DMN engine as {@link DmnResult}: every decision with its result and findings. */
 public final class DmnResults {
 
   private DmnResults() {}
@@ -22,7 +21,7 @@ public final class DmnResults {
         decision.getEvaluationStatus().name(), DmnMessages.of(decision.getMessages()));
   }
 
-  /** @return the result as the JSON of the executor holds it, e.g. a whole number as Integer, not BigDecimal */
+  /** As in the JSON of the JIT runner, e.g. a whole number as Integer, not BigDecimal. */
   private static Object asJson(Object result) {
     var stub = MarshallingStubUtils.stubDMNResult(result, String::valueOf);
     return stub == null ? null : JsonUtils.fromJson(JsonUtils.toJson(stub), Object.class);

@@ -28,11 +28,7 @@ import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.bpm.engine.client.BpmClient;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 
-/**
- * Against the DMN engines of docker-examples, which hold the model invoice-discount of the demo. Start them, then:
- * <code>RULE_ENGINE_CONTAINERS=true mvn verify</code>. Their URLs are RULE_ENGINE_JIT_URL and RULE_ENGINE_DMN_URL,
- * by default those of the compose files.
- */
+/** Against the containers of docker-examples: start them, then run with RULE_ENGINE_CONTAINERS=true. */
 @IvyProcessTest
 @EnabledIfEnvironmentVariable(named = "RULE_ENGINE_CONTAINERS", matches = "true")
 class RuleEngineContainerTest {
@@ -85,7 +81,6 @@ class RuleEngineContainerTest {
             ex -> assertThat(ex.code()).isEqualTo(RuleEngineApiException.MODEL_NOT_FOUND));
   }
 
-  /** The demo with the DMN engine: its Business Rule Task calls the model the container holds. */
   @Test
   void demoInvoice_isDecidedByTheDmnEngine(BpmClient client) {
     RuleEngine.decisionService(new RemoteDecisionService(new RemoteCalls(DMN_URL, TIMEOUT)));

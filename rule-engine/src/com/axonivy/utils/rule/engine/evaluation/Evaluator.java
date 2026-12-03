@@ -12,13 +12,9 @@ import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateResponse;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 
-/**
- * Evaluates a model: with a JIT executor, a stored version, whose file the DMN engine gets with each evaluation; with
- * a decision service, the model the service holds.
- */
 public final class Evaluator {
 
-  /** The version in the response of a model that a decision service holds: the service has no versions. */
+  /** The version reported for a decision service, which has no versions. */
   public static final int DEPLOYED = 0;
 
   private interface Errors {
@@ -32,14 +28,10 @@ public final class Evaluator {
     String DEPLOYED = "model '%s' of %s";
   }
 
-  /** What was evaluated, for the response and its messages. */
   private record Evaluated(String model, int version, String subject) {}
 
   private Evaluator() {}
 
-  /**
-   * @throws RuleEngineApiException DECISION_NOT_FOUND, or EVALUATION_FAILED with the findings of the DMN engine
-   */
   public static EvaluateResponse evaluate(RuleEngineClient client, VersionStore store, ModelVersion version,
       EvaluateRequest request) {
     var result = client.evaluate(store.content(version.model(), version.version()), request.input());
@@ -48,12 +40,7 @@ public final class Evaluator {
     return response(evaluated, request, result);
   }
 
-  /**
-   * @param model the name of the model, the name of its .dmn file
-   * @param name the name the file of the model declares, by which the decision service knows it
-   * @throws RuleEngineApiException MODEL_NOT_FOUND if the service does not hold the model, DECISION_NOT_FOUND, or
-   *           EVALUATION_FAILED with the findings of the DMN engine
-   */
+  /** @param name the definitions name, by which the decision service knows the model */
   public static EvaluateResponse evaluateDeployed(RuleEngineClient client, String model, String name,
       EvaluateRequest request) {
     var result = client.evaluateModel(name, request.input());
@@ -71,7 +58,7 @@ public final class Evaluator {
     return response(evaluated, null, null, result);
   }
 
-  /** Only the asked decision counts: the engine evaluates the others too, and they may lack inputs. */
+  /** Ignores errors of the other decisions: the engine evaluates them too, and they may lack inputs. */
   private static EvaluateResponse one(Evaluated evaluated, String name, DmnResult result) {
     var decision = result.decision(name).orElseThrow(() -> RuleEngineApiException.notFound(
         RuleEngineApiException.DECISION_NOT_FOUND,

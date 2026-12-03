@@ -1,15 +1,14 @@
 # yaml-language-server: $schema=https://json-schema.axonivy.com/14.0/config/rest-clients.json
 RestClients:
-  # The external DMN engine (variable RuleEngine.Url), called by the connector: a JIT executor or a decision service of
-  # Apache KIE. This client is the place for TLS, authentication and other connection properties.
+  # The external DMN engine at RuleEngine.Url: configure TLS and authentication here.
   ruleEngine:
-    # A placeholder without path: each call goes to the variable RuleEngine.Url instead, see RuntimeUrlFeature.
+    # Placeholder: RuntimeUrlFeature sends each call to RuleEngine.Url.
     Url: http://localhost:8090
     Features:
       - ch.ivyteam.ivy.rest.client.mapper.JsonFeature
       - com.axonivy.utils.rule.engine.engine.internal.RuntimeUrlFeature
     Properties:
-      # answers of a newer engine may have fields this connector does not know yet
+      # newer engines may answer unknown fields
       JSON.Deserialization.FAIL_ON_UNKNOWN_PROPERTIES: false
-      # decimal results of a decision keep their exact value
+      # keeps decimal results exact
       JSON.Deserialization.USE_BIG_DECIMAL_FOR_FLOATS: true

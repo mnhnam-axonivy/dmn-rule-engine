@@ -13,16 +13,12 @@ import ch.ivyteam.ivy.process.call.SubProcessSearchFilter;
 import ch.ivyteam.ivy.process.call.SubProcessSearchFilter.SearchScope;
 
 /**
- * The project rule-engine-jit of the application, with the DMN engine of the Kogito JIT executor and its jars. This
- * project cannot see its classes, since rule-engine-jit requires this project: it asks the callable sub process
- * <code>RuleEngineJit/ruleEngineJit()</code> of rule-engine-jit for the engine, and keeps it until the project
- * changes.
+ * The engine of the project rule-engine-jit. Its classes are invisible here (it requires this project), so its
+ * callable sub process ruleEngineJit() hands the engine over.
  */
 public final class JitProject {
 
-  /** The Maven artifact id and the name of the project. */
   public static final String NAME = "rule-engine-jit";
-  /** The callable sub process of rule-engine-jit that answers its engine. */
   public static final String SIGNATURE = "ruleEngineJit()";
   private static final String RESULT = "engine";
 
@@ -33,7 +29,7 @@ public final class JitProject {
         + "connector. The projects rule-engine and " + NAME + " of the application need the same version.";
   }
 
-  /** The engine of the project as it was when it answered: a changed project has a new class loader. */
+  /** Keyed by the project's change date: a redeployed project has a new class loader. */
   private record Found(String project, DmnEngine engine) {}
 
   private static volatile Found found;
@@ -41,9 +37,8 @@ public final class JitProject {
   private JitProject() {}
 
   /**
-   * @return the DMN engine of the project rule-engine-jit; empty if the application does not have the project
-   * @throws RuleEngineUnreachableException if the project is not started yet, e.g. while the application starts
-   * @throws IllegalStateException if the project does not answer an engine of this connector
+   * @return empty if the application has no rule-engine-jit
+   * @throws RuleEngineUnreachableException if the project is not started yet
    */
   public static Optional<DmnEngine> engine() {
     Optional<Project> project = project();
@@ -55,19 +50,17 @@ public final class JitProject {
     if (known != null && known.project().equals(key)) {
       return Optional.of(known.engine());
     }
-    // not kept while the project is not started: the next call asks again
+    // not cached while the project starts: the next call asks again
     SubProcessCallStartEvent start = start().orElseThrow(() -> new RuleEngineUnreachableException(Errors.NOT_STARTED, null));
     DmnEngine engine = ask(start);
     found = new Found(key, engine);
     return Optional.of(engine);
   }
 
-  /** @return whether the application has the project rule-engine-jit */
   public static boolean present() {
     return project().isPresent();
   }
 
-  /** Forgets the engine, so the next call asks the project again. */
   public static void forget() {
     found = null;
   }
@@ -76,11 +69,10 @@ public final class JitProject {
     try {
       return Application.current().projects().all().filter(JitProject::isJitProject).findFirst();
     } catch (RuntimeException ex) {
-      return Optional.empty(); // no application, e.g. outside of a request: no internal engine
+      return Optional.empty(); // outside of a request there is no application
     }
   }
 
-  /** By its Maven coordinates <code>groupId:artifactId</code>, or by its name. */
   private static boolean isJitProject(Project project) {
     MavenCoordinates coordinates = project.mavenCoordinates();
     String id = coordinates == null ? null : coordinates.id();

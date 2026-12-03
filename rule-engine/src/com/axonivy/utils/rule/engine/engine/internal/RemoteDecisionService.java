@@ -8,11 +8,7 @@ import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 
 import jakarta.ws.rs.client.Entity;
 
-/**
- * A decision service of Apache KIE, built from .dmn files with its Quarkus extension: each model has the endpoint
- * <code>POST /{model}/dmnresult</code>, named by the attribute <code>name</code> of its definitions, which takes the
- * input of its decisions.
- */
+/** A KIE decision service on Quarkus: <code>POST /{model}/dmnresult</code>, by the definitions name of the model. */
 public final class RemoteDecisionService implements DecisionService {
 
   private interface Errors {
@@ -27,7 +23,6 @@ public final class RemoteDecisionService implements DecisionService {
     this.calls = calls;
   }
 
-  /** @throws RuleEngineApiException MODEL_NOT_FOUND if the service does not hold the model */
   @Override
   public DmnResult evaluate(String model, Map<String, Object> input) {
     var body = Entity.json(input == null ? Map.of() : input);

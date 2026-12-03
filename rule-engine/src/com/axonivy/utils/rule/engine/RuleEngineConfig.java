@@ -4,13 +4,7 @@ import java.time.Duration;
 
 import com.axonivy.utils.rule.engine.utils.IvyVar;
 
-/**
- * The settings of the rule engine connector, read from the variables <code>RuleEngine.*</code>.
- *
- * @param timeout how long a call to the DMN engine may take
- * @param url the URL of an external DMN engine, used if the application has no project rule-engine-jit; null if not
- *          set
- */
+/** @param url the external engine, ignored if the application has rule-engine-jit; null if not set */
 public record RuleEngineConfig(
     Duration timeout,
     String url) {

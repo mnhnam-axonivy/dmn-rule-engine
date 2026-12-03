@@ -1,7 +1,4 @@
-# The decision service of Apache KIE, built from the .dmn files of an Ivy project: the models are compiled into the
-# image, and each one has its endpoint POST /<model>/dmnresult. The rules cannot be changed at runtime: change the
-# .dmn files of the project and build the image again.
-#
+# KIE decision service with the models compiled in: rebuild it after changing them.
 #   docker compose up -d --build
 #   RuleEngine.Url: http://localhost:8091
 services:
@@ -9,7 +6,7 @@ services:
     build:
       context: .
       additional_contexts:
-        # the dmn folder of the Ivy project whose models the service holds: here the demo of this repository
+        # the dmn folder of the Ivy project
         models: ../../rule-engine-demo/dmn
     image: axonivy-rule-engine-dmn-engine:latest
     # no authentication: only this host reaches it

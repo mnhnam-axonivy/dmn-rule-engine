@@ -19,9 +19,8 @@ import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException;
 
 /**
- * The DMN engine of the connector, see {@link EngineKind}. A JIT executor ({@link DmnEngine}) checks and evaluates the
- * DMN file each call carries; a decision service ({@link DecisionService}) evaluates the models it holds, by their
- * names. A call that takes longer than the timeout fails with a {@link RuleEngineTimeoutException}.
+ * A JIT executor ({@link DmnEngine}) evaluates the DMN file each call carries; a decision service
+ * ({@link DecisionService}) evaluates the models it holds, by name.
  */
 public class RuleEngineClient {
 
@@ -67,41 +66,31 @@ public class RuleEngineClient {
     return kind;
   }
 
-  /** @return whether the rules can be checked, stored as versions and activated at runtime: with a JIT executor */
   public boolean editable() {
     return engine != null;
   }
 
-  /** @return the URL of an external engine; null for the internal one */
   public String url() {
     return url;
   }
 
-  /** @return e.g. <code>the DMN engine at http://localhost:8091</code> */
+  /** @return e.g. "the DMN engine at http://localhost:8091" */
   public String description() {
     return kind.describe(url);
   }
 
-  /** @throws RuleEngineApiException NOT_EDITABLE if the engine is a decision service */
   public ValidationResult validate(String dmn) {
     DmnEngine jit = jitEngine();
     var messages = call(() -> jit.validate(dmn == null ? "" : dmn));
     return new ValidationResult(messages.stream().noneMatch(Message::isError), messages);
   }
 
-  /**
-   * @throws RuleEngineApiException INVALID_MODEL if the engine cannot read the DMN file; NOT_EDITABLE if the engine is
-   *           a decision service
-   */
   public DmnResult evaluate(String dmn, Map<String, Object> input) {
     DmnEngine jit = jitEngine();
     return call(() -> jit.evaluate(dmn, input == null ? Map.of() : input));
   }
 
-  /**
-   * @param model the name of the model as its file declares it, see {@link DecisionService#evaluate}
-   * @throws IllegalStateException if the engine is a JIT executor, which evaluates DMN files
-   */
+  /** @param model the definitions name of the .dmn file */
   public DmnResult evaluateModel(String model, Map<String, Object> input) {
     if (decisionService == null) {
       throw new IllegalStateException(Errors.NO_FILES.formatted(StringUtils.capitalize(description())));
@@ -109,7 +98,6 @@ public class RuleEngineClient {
     return call(() -> decisionService.evaluate(model, input == null ? Map.of() : input));
   }
 
-  /** @throws RuleEngineApiException NOT_EDITABLE if the engine is a decision service */
   public void requireEditable() {
     jitEngine();
   }
@@ -121,10 +109,7 @@ public class RuleEngineClient {
     return engine;
   }
 
-  /**
-   * An external engine is called in this thread, where the REST client of Axon Ivy works, with the timeouts of the
-   * connection; the internal one in a thread of its own, which is given up after the timeout.
-   */
+  /** External calls stay on this thread, where Ivy's REST client works, and rely on its HTTP timeouts. */
   private <T> T call(Callable<T> call) {
     if (kind.external()) {
       return direct(call);
@@ -169,25 +154,21 @@ public class RuleEngineClient {
 
     private Builder() {}
 
-    /** @param engine a JIT executor, which checks and evaluates DMN files */
     public Builder engine(DmnEngine engine) {
       this.engine = engine;
       return this;
     }
 
-    /** @param decisionService a DMN engine that holds its models */
     public Builder decisionService(DecisionService decisionService) {
       this.decisionService = decisionService;
       return this;
     }
 
-    /** @param kind what the engine is; by default the internal JIT executor, or an external decision service */
     public Builder kind(EngineKind kind) {
       this.kind = kind;
       return this;
     }
 
-    /** @param url the URL of an external engine */
     public Builder url(String url) {
       this.url = url;
       return this;

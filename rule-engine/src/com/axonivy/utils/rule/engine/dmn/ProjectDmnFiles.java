@@ -19,17 +19,13 @@ import ch.ivyteam.ivy.application.app.Application;
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.Ivy;
 
-/**
- * The .dmn files of an Ivy project. They are the source of the versions that a project stores.
- */
 public final class ProjectDmnFiles {
 
-  /** Folder of a project where new .dmn files are generated. */
   public static final String DMN_FOLDER = "dmn";
   public static final String DMN_EXTENSION = ".dmn";
   private static final int MAX_DEPTH = 8;
   private static final long LISTING_TTL_MILLIS = 3000;
-  /** Build output and dependencies hold copies, not sources; so do hidden folders. */
+  /** They hold copies, not sources; hidden folders are skipped too. */
   private static final Set<String> IGNORED_FOLDERS = Set.of("target", "classes", "node_modules");
 
   private interface Errors {
@@ -41,22 +37,19 @@ public final class ProjectDmnFiles {
   }
 
   /**
-   * @param model name of the model: the file name without extension
-   * @param path location of the file
-   * @param project name of the project that owns the file
-   * @param application the Ivy application of the project and its version, e.g. <code>invoice-app v3</code>
+   * @param model the file name without extension
+   * @param application e.g. "invoice-app v3"
    */
   public record DmnFile(String model, Path path, String project, String projectVersion, String application) {
 
-    /** @return path of the file inside of its project, e.g. <code>dmn/discount.dmn</code> */
     public String relativePath(Path projectDirectory) {
       return projectDirectory.relativize(path).toString().replace('\\', '/');
     }
   }
 
   /**
-   * @param hash fingerprint of the content. Line endings are ignored.
-   * @param info decisions and inputs of the file, null if the file cannot be parsed
+   * @param hash ignores line endings
+   * @param info null if the file cannot be parsed
    */
   public record LoadedDmn(DmnFile file, String content, String hash, DmnModelInfo info, String parseError) {}
 
@@ -69,10 +62,7 @@ public final class ProjectDmnFiles {
 
   private ProjectDmnFiles() {}
 
-  /**
-   * @return all .dmn files of the project and of the projects it requires. A model of the project itself hides
-   *         an equally named model of a required project.
-   */
+  /** The files of the project and its required projects; the project's own win on equal names. */
   public static List<DmnFile> list(Project project) {
     if (project == null) {
       return List.of();
@@ -95,10 +85,7 @@ public final class ProjectDmnFiles {
     return list(project).stream().filter(file -> file.model().equals(model)).findFirst();
   }
 
-  /**
-   * @return the file of the model: of the current project and the projects it requires, else of any project of the
-   *         application, e.g. for the Portal, which calls without a project of the rules
-   */
+  /** Falls back to any project of the application: the Portal calls without a rule project. */
   public static Optional<DmnFile> findInApplication(String model) {
     Optional<DmnFile> own = find(currentProject(), model);
     if (own.isPresent()) {
@@ -122,12 +109,11 @@ public final class ProjectDmnFiles {
     }
   }
 
-  /** Forgets cached listings, e.g. after a file was generated. */
   public static void refresh() {
     LISTINGS.clear();
   }
 
-  /** @return the files of one project, without the projects it requires */
+  /** Without the required projects. */
   public static List<DmnFile> filesOf(Project project) {
     Path root = ProjectRoot.of(project.directory());
     if (root == null) {
@@ -147,9 +133,6 @@ public final class ProjectDmnFiles {
     }
   }
 
-  /**
-   * Reads and parses a file. Unchanged files are served from memory.
-   */
   public static LoadedDmn load(DmnFile file) {
     try {
       long lastModified = Files.getLastModifiedTime(file.path()).toMillis();

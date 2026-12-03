@@ -1,13 +1,10 @@
-# The JIT executor of Apache KIE as published: it compiles the DMN file of each call and keeps nothing.
-# The rule engine connector detects it at RuleEngine.Url and keeps the versions of the models, so rules can be
-# edited and activated at runtime.
-#
+# The published KIE JIT runner: the rules stay editable at runtime.
 #   docker compose up -d
 #   RuleEngine.Url: http://localhost:8090
 services:
   jit-executor:
     image: apache/incubator-kie-kogito-jit-runner:10.2.0
-    # it has no authentication: only this host reaches it
+    # no authentication: only this host reaches it
     ports:
       - 127.0.0.1:8090:8080
     restart: unless-stopped

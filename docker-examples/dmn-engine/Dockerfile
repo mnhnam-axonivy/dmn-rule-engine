@@ -1,11 +1,10 @@
-# The decision service of Apache KIE 10.2.0 on Quarkus, built from the .dmn files of the build context "models".
-# docker compose passes the dmn folder of an Ivy project as that context, see compose.yaml. Without compose:
+# KIE decision service built from the .dmn files of the build context "models". Without compose:
 #   docker build --build-context models=../../rule-engine-demo/dmn -t axonivy-rule-engine-dmn-engine .
 
 FROM maven:3.9.11-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY pom.xml .
-# the dependencies in a layer of their own: a changed model does not download them again
+# own layer: a changed model does not download the dependencies again
 RUN mvn --batch-mode --quiet dependency:go-offline
 COPY src src
 COPY --from=models *.dmn src/main/resources/

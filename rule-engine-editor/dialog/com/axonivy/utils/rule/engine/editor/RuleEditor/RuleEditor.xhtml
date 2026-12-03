@@ -4,12 +4,7 @@
       xmlns:ui="jakarta.faces.facelets"
       xmlns:p="primefaces"
       xmlns:pt="jakarta.faces.passthrough">
-<!--
-  The DMN editor of Apache KIE for one rule: check it, save it as a new version, live or as draft.
-  Any process can call it (start(String,Integer)); others open the process start RuleEditor/editRule.ivp, the Portal
-  in an iframe. rule-editor.js runs the editor in the browser and tells a parent page when a version is saved and
-  when the editor closes.
--->
+<!-- The KIE DMN editor for one rule. Processes call start(String,Integer); the Portal opens editRule.ivp in an iframe. -->
 <h:body>
   <ui:composition template="/layouts/frame-10-full-width.xhtml">
     <ui:param name="cmsPath" value="/Dialogs/com/axonivy/utils/rule/engine/editor/RuleEditor/" />
@@ -50,16 +45,15 @@
             value="#{ivy.cms.co(cmsPath.concat('Close'))}" onclick="RuleEditor.close()" />
         </div>
 
-        <!-- data-saved: whether the last check or save stored a version, read by rule-editor.js after the update -->
+        <!-- data-saved: read by rule-editor.js after the update -->
         <h:panelGroup id="notices" layout="block" pt:data-saved="#{data.editor.saved}">
           <ui:repeat value="#{data.editor.notices}" var="notice">
             <p:staticMessage severity="#{notice.severity}" summary="#{notice.text}" styleClass="w-full mt-0 mb-2" />
           </ui:repeat>
         </h:panelGroup>
 
-        <!-- the model as DMN XML: filled when the dialog starts, and by rule-editor.js before a check or a save -->
+        <!-- filled on start, and by rule-editor.js before a check or a save -->
         <h:inputTextarea id="dmn" value="#{data.editor.dmn}" styleClass="rule-editor-dmn" style="display:none" />
-        <!-- with a decision service, which holds its models, the rules are not checked or saved -->
         <p:remoteCommand name="ruleEditorCheck" actionListener="#{data.editor.check}" process="@this dmn"
           rendered="#{data.editor.editable}"
           update="notices" oncomplete="RuleEditor.done()" />
@@ -70,7 +64,7 @@
         <p:remoteCommand name="ruleEditorClose" actionListener="#{logic.close}" process="@this" />
       </h:form>
 
-      <!-- the KIE editor puts its frame here; no ajax update touches it -->
+      <!-- the KIE editor frame: keep it out of ajax updates -->
       <h:panelGroup layout="block" styleClass="rule-editor-container" rendered="#{data.editor.opened}" />
     </ui:define>
   </ui:composition>

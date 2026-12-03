@@ -25,11 +25,7 @@ import jakarta.ws.rs.client.WebTarget;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-/**
- * The calls to the external DMN engine at the variable <code>RuleEngine.Url</code>, with JAX-RS on the REST client
- * <code>ruleEngine</code> of Axon Ivy: the calls appear in the tracing of the engine, and rest-clients.yaml is the
- * place for TLS and authentication. Failures become exceptions: unreachable, timeout and error answers.
- */
+/** Calls the engine at RuleEngine.Url through the Ivy REST client ruleEngine: tracing, TLS and auth come with it. */
 public final class RemoteCalls {
 
   static final String REST_CLIENT = "ruleEngine";
@@ -61,7 +57,7 @@ public final class RemoteCalls {
     String ANSWER = "The DMN engine at %s answered with HTTP %d%s";
   }
 
-  /** The smallest DMN file: a JIT executor checks it, a decision service has no such endpoint. */
+  /** A JIT executor validates it; a decision service has no such endpoint. */
   private static final String PROBE = "<definitions xmlns=\"https://www.omg.org/spec/DMN/20230324/MODEL/\" "
       + "id=\"_probe\" name=\"probe\" namespace=\"urn:axonivy:rule-engine:probe\"/>";
 
@@ -75,7 +71,6 @@ public final class RemoteCalls {
   private final int connectTimeoutMillis;
   private final int readTimeoutMillis;
 
-  /** @param url the base URL of the engine, e.g. http://localhost:8090 */
   public RemoteCalls(String url, Duration timeout) {
     this.url = url.trim();
     this.readTimeoutMillis = millis(timeout);
@@ -86,12 +81,6 @@ public final class RemoteCalls {
     return url;
   }
 
-  /**
-   * Asks the engine what it is: a JIT executor checks a DMN file at <code>/jitdmn/validate</code>, a decision service
-   * has no such endpoint.
-   *
-   * @throws RuleEngineUnreachableException if nobody answers at the URL
-   */
   public EngineKind kind() {
     int status = call(() -> {
       try (Response response = request(target(Paths.VALIDATE)).post(Entity.entity(PROBE, MediaType.APPLICATION_XML_TYPE))) {
@@ -107,7 +96,7 @@ public final class RemoteCalls {
     throw answer(status, null);
   }
 
-  /** @param path the segments of the path, each encoded as it needs, e.g. a model name with blanks */
+  /** Encodes each segment, e.g. a model name with blanks. */
   WebTarget target(String... path) {
     WebTarget target = Ivy.rest().client(REST_CLIENT);
     for (String segment : path) {
@@ -118,11 +107,11 @@ public final class RemoteCalls {
 
   Invocation.Builder request(WebTarget target) {
     return target.request(MediaType.APPLICATION_JSON)
-        // the URL of the REST client in rest-clients.yaml is a placeholder: RuntimeUrlFeature replaces it by the URL
+        // replaces the placeholder Url of rest-clients.yaml
         .property(RuntimeUrlFeature.BASE_URI, url)
         .property(JerseyProperties.CONNECT_TIMEOUT, connectTimeoutMillis)
         .property(JerseyProperties.READ_TIMEOUT, readTimeoutMillis)
-        // Axon Ivy REST services, like the stand-ins of the tests, refuse modifying calls without it (CSRF protection)
+        // CSRF header required by Ivy REST services, e.g. the test mocks
         .header(Headers.REQUESTED_BY, Headers.REQUESTED_BY_IVY);
   }
 
@@ -137,7 +126,7 @@ public final class RemoteCalls {
     }
   }
 
-  /** An error answer of the engine: 400 means that it cannot read the model, as the JIT executor answers. */
+  /** The JIT executor answers 400 for a model it cannot read. */
   RuleEngineApiException answer(int status, String body) {
     String text = body == null ? "" : body.strip();
     if (status == BAD_REQUEST) {
@@ -149,7 +138,6 @@ public final class RemoteCalls {
         Errors.ANSWER.formatted(url, status, text.isEmpty() || text.startsWith("<") ? "" : ": " + text), null, null);
   }
 
-  /** @param ex what the REST client threw: its cause is the failure of the connection, e.g. a timeout */
   private RuntimeException failure(Exception ex) {
     for (Throwable cause = ex; cause != null; cause = cause.getCause() == cause ? null : cause.getCause()) {
       if (cause instanceof RuleEngineException known) {
@@ -157,7 +145,7 @@ public final class RemoteCalls {
       }
       if (cause instanceof SocketTimeoutException || cause instanceof HttpTimeoutException
           || cause instanceof TimeoutException) {
-        // a connect timeout means that nobody answers at that address
+        // a connect timeout: nobody is there
         if (String.valueOf(cause.getMessage()).toLowerCase().contains("connect")) {
           return unreachable(ex);
         }

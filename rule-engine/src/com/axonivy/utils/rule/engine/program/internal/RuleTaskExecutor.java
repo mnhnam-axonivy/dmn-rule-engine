@@ -29,24 +29,14 @@ import ch.ivyteam.ivy.environment.Ivy;
 import ch.ivyteam.ivy.process.program.exec.ProgramContext;
 
 /**
- * Runs a Business Rule Task: maps process data to the inputs of the decision, lets the DMN engine evaluate the
- * model and writes the results back to the process data. Inputs and results go where the
- * mapping of the element says: every input needs process data, a result without a field is not written. An element
- * that maps nothing of its decision, e.g. one saved before its mask had a mapping, finds the fields by name as before
- * (see {@link NameMapping}).
- * <p>A JIT executor evaluates the active version of the model. The versions are stored in the file area of the
- * application; a changed .dmn file of the project is stored as a new version first. A decision service evaluates the
- * model it holds, as the .dmn file of the project describes it; the case remembers {@value #DEPLOYED} as its
- * version.</p>
- * <p>Inputs and results are texts, numbers, truth values, dates and times, data classes and lists, see
- * {@link com.axonivy.utils.rule.engine.mapping.DmnType}. A decision with another type, e.g. a duration, is not
- * evaluated, and process data of another type than its input is not mapped: both are a mapping error.</p>
+ * Runs a Business Rule Task. A JIT executor evaluates the active stored version; a decision service evaluates the model
+ * it holds, which the project's .dmn file describes.
  */
 public class RuleTaskExecutor {
 
-  /** Prefix of the case custom field that stores the model version that produced the result. */
+  /** Case custom field with the version that made the decision. */
   public static final String VERSION_FIELD_PREFIX = "ruleVersion_";
-  /** The value of that field for a model that a decision service holds: the service has no versions. */
+  /** Its value with a decision service, which has no versions. */
   public static final String DEPLOYED = "deployed";
 
   private interface Errors {
@@ -97,7 +87,6 @@ public class RuleTaskExecutor {
     }
   }
 
-  /** A JIT executor evaluates the active version; a changed .dmn file of the project is stored as a version first. */
   private void evaluateVersion(RuleEngineClient client, RuleSelection selection, ProcessData data) {
     VersionStore store = VersionStore.current();
     registerProjectFile(client, store, selection.model());
@@ -108,7 +97,6 @@ public class RuleTaskExecutor {
     rememberVersion(selection.model(), String.valueOf(response.version()));
   }
 
-  /** A decision service evaluates the model it holds, as the .dmn file of the project describes it. */
   private void evaluateDeployed(RuleEngineClient client, RuleSelection selection, ProcessData data) {
     LoadedDmn file = ProjectDmnFiles.find(Project.current(), selection.model()).map(ProjectDmnFiles::load)
         .orElseThrow(() -> RuleEngineApiException.notFound(RuleEngineApiException.MODEL_NOT_FOUND,
@@ -123,7 +111,6 @@ public class RuleTaskExecutor {
     rememberVersion(selection.model(), DEPLOYED);
   }
 
-  /** Reads the inputs from the process data, lets the DMN engine evaluate them and writes its results. */
   private EvaluateResponse map(RuleSelection selection, ProcessData data, DmnModelInfo info, List<String> inputs,
       Function<Map<String, Object>, EvaluateResponse> evaluation) {
     refuseUnsupportedTypes(selection, info, inputs);
@@ -148,7 +135,7 @@ public class RuleTaskExecutor {
     return response;
   }
 
-  /** A changed .dmn file of the project is stored as a new version before it is evaluated. */
+  /** Stores a changed project file as a new version first. */
   private static void registerProjectFile(RuleEngineClient client, VersionStore store, String model) {
     ProjectDmnFiles.find(Project.current(), model).map(ProjectDmnFiles::load)
         .ifPresent(dmn -> ModelDeployer.ensureRegistered(client, store, model, dmn));
@@ -158,10 +145,7 @@ public class RuleTaskExecutor {
     return EvaluateRequest.builder().decision(selection.decision()).input(input).build();
   }
 
-  /**
-   * A model is checked when it is stored. A version that was stored before that, or without it, is refused here: the
-   * inputs the selection needs and the results it gives are of the supported types.
-   */
+  /** Versions stored before the type check may have unsupported types. */
   private void refuseUnsupportedTypes(RuleSelection selection, DmnModelInfo info, List<String> inputs) {
     List<String> findings = UnsupportedTypes.of(info, inputs, selection.decisions(info));
     if (!findings.isEmpty()) {
@@ -170,7 +154,6 @@ public class RuleTaskExecutor {
     }
   }
 
-  /** @return the results of the evaluated decisions by their names: only the selected one, or all of the model */
   private static Map<String, Object> selectedResults(EvaluateResponse response, RuleSelection selection) {
     if (selection.decision() == null) {
       return response.results();
@@ -188,7 +171,6 @@ public class RuleTaskExecutor {
     return info;
   }
 
-  /** Traceability: the case remembers which version of the model made the decision. */
   private static void rememberVersion(String model, String version) {
     try {
       var wfCase = Ivy.wfCase();

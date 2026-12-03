@@ -6,10 +6,7 @@ import java.util.Map;
 import com.axonivy.utils.rule.engine.engine.DmnResult;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 
-/**
- * The JSON of the DMN engines of Apache KIE. The JIT executor (<code>/jitdmn/dmnresult</code>) and a decision service
- * (<code>/{model}/dmnresult</code>) answer the same result; <code>/jitdmn/validate</code> answers findings.
- */
+/** JSON of the KIE engines: the JIT executor and a decision service answer the same result. */
 public final class KieJson {
 
   private static final String ENGINE_PREFIX = "DMN: ";
@@ -18,7 +15,6 @@ public final class KieJson {
 
   private KieJson() {}
 
-  /** What <code>/jitdmn/dmnresult</code> of the JIT executor takes: the DMN file and the input of its decisions. */
   public record JitRequest(String model, Map<String, Object> context) {}
 
   public record Result(List<DecisionResult> decisionResults, List<Finding> messages) {}
@@ -44,7 +40,7 @@ public final class KieJson {
         finding.sourceId());
   }
 
-  /** The engine answers ERROR, WARN or INFO; a finding without severity is taken as an error. */
+  /** A finding without severity counts as an error. */
   private static String severity(String severity) {
     return severity == null || severity.isBlank() ? Message.ERROR : severity;
   }
