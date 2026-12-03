@@ -1,26 +1,18 @@
-name: CI
+name: CI-Build
+
+# the Ivy projects, with the shared build of the Axon Ivy Market: mvn clean verify in the root of the repository
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - name: Check and package
-        run: |
-          corepack enable
-          pnpm install
-          pnpm run check
-          pnpm run package
-      - uses: actions/upload-artifact@v4
-        with:
-          name: extension
-          retention-days: 5
-          path: extension/*.vsix
+  build:
+    uses: axonivy-market/github-workflows/.github/workflows/ci.yml@v14

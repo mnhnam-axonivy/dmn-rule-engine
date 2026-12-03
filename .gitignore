@@ -1,7 +1,23 @@
-node_modules
-dist
-lib
-*.vsix
-*.tsbuildinfo
-report.xml
-eslint.xml
+# general
+Thumbs.db
+.DS_Store
+*~
+*.log
+
+# java
+*.class
+hs_err_pid*
+
+# maven
+target/
+
+# ivy
+classes/
+src_generated/dataclass/
+
+# node: the rest is in rule-engine-vscode/.gitignore
+node_modules/
+
+# IntelliJ (the VS Code settings in .vscode/ are shared on purpose)
+.idea/
+*.iml

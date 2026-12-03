@@ -1,0 +1,36 @@
+name: VS Code extension
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'rule-engine-vscode/**'
+      - '.github/workflows/vscode.yml'
+  pull_request:
+    paths:
+      - 'rule-engine-vscode/**'
+      - '.github/workflows/vscode.yml'
+
+defaults:
+  run:
+    working-directory: rule-engine-vscode
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check and package
+        run: |
+          corepack enable
+          pnpm install
+          pnpm run check
+          pnpm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          retention-days: 5
+          path: rule-engine-vscode/extension/*.vsix

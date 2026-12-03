@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" id="_definitions" name="generated-rule" namespace="https://axonivy.com/dmn/generated-rule" expressionLanguage="https://www.omg.org/spec/DMN/20230324/FEEL/" typeLanguage="https://www.omg.org/spec/DMN/20230324/FEEL/" exporter="Axon Ivy">
+  <description>An invoice in, a discount out.</description>
+  <itemDefinition id="_type_1" name="tInvoice" isCollection="false">
+    <itemComponent id="_type_1_1" name="customerTier" isCollection="false">
+      <typeRef>string</typeRef>
+    </itemComponent>
+    <itemComponent id="_type_1_2" name="orderAmount" isCollection="false">
+      <typeRef>number</typeRef>
+    </itemComponent>
+    <itemComponent id="_type_1_3" name="customer" isCollection="false">
+      <typeRef>tCustomer</typeRef>
+    </itemComponent>
+    <itemComponent id="_type_1_4" name="lines" isCollection="false">
+      <typeRef>tLineList</typeRef>
+    </itemComponent>
+    <itemComponent id="_type_1_5" name="tags" isCollection="false">
+      <typeRef>tStringList</typeRef>
+    </itemComponent>
+  </itemDefinition>
+  <itemDefinition id="_type_2" name="tCustomer" isCollection="false">
+    <itemComponent id="_type_2_1" name="tier" isCollection="false">
+      <typeRef>string</typeRef>
+    </itemComponent>
+    <itemComponent id="_type_2_2" name="since" isCollection="false">
+      <typeRef>date</typeRef>
+    </itemComponent>
+  </itemDefinition>
+  <itemDefinition id="_type_3" name="tLine" isCollection="false">
+    <itemComponent id="_type_3_1" name="amount" isCollection="false">
+      <typeRef>number</typeRef>
+    </itemComponent>
+  </itemDefinition>
+  <itemDefinition id="_type_4" name="tLineList" isCollection="true">
+    <typeRef>tLine</typeRef>
+  </itemDefinition>
+  <itemDefinition id="_type_5" name="tStringList" isCollection="true">
+    <typeRef>string</typeRef>
+  </itemDefinition>
+  <itemDefinition id="_type_6" name="tDiscount" isCollection="false">
+    <itemComponent id="_type_6_1" name="percent" isCollection="false">
+      <typeRef>number</typeRef>
+    </itemComponent>
+    <itemComponent id="_type_6_2" name="reason" isCollection="false">
+      <typeRef>string</typeRef>
+    </itemComponent>
+    <itemComponent id="_type_6_3" name="validUntil" isCollection="false">
+      <typeRef>date</typeRef>
+    </itemComponent>
+    <itemComponent id="_type_6_4" name="approver" isCollection="false">
+      <typeRef>tCustomer</typeRef>
+    </itemComponent>
+  </itemDefinition>
+  <inputData id="_input_1" name="invoice">
+    <variable id="_input_1_variable" name="invoice" typeRef="tInvoice"/>
+  </inputData>
+  <decision id="_decision" name="generated_rule">
+    <variable id="_decision_variable" name="generated_rule" typeRef="tDiscount"/>
+    <informationRequirement id="_requirement_1">
+      <requiredInput href="#_input_1"/>
+    </informationRequirement>
+    <decisionTable id="_table" hitPolicy="FIRST">
+      <input id="_table_input_1" label="invoice.customerTier">
+        <inputExpression id="_table_input_1_expression" typeRef="string">
+          <text>invoice.customerTier</text>
+        </inputExpression>
+      </input>
+      <input id="_table_input_2" label="invoice.orderAmount">
+        <inputExpression id="_table_input_2_expression" typeRef="number">
+          <text>invoice.orderAmount</text>
+        </inputExpression>
+      </input>
+      <input id="_table_input_3" label="invoice.customer.tier">
+        <inputExpression id="_table_input_3_expression" typeRef="string">
+          <text>invoice.customer.tier</text>
+        </inputExpression>
+      </input>
+      <input id="_table_input_4" label="invoice.customer.since">
+        <inputExpression id="_table_input_4_expression" typeRef="date">
+          <text>invoice.customer.since</text>
+        </inputExpression>
+      </input>
+      <input id="_table_input_5" label="invoice.lines">
+        <inputExpression id="_table_input_5_expression" typeRef="tLineList">
+          <text>invoice.lines</text>
+        </inputExpression>
+      </input>
+      <input id="_table_input_6" label="invoice.tags">
+        <inputExpression id="_table_input_6_expression" typeRef="tStringList">
+          <text>invoice.tags</text>
+        </inputExpression>
+      </input>
+      <output id="_table_output_1" name="percent" typeRef="number"/>
+      <output id="_table_output_2" name="reason" typeRef="string"/>
+      <output id="_table_output_3" name="validUntil" typeRef="date"/>
+      <output id="_table_output_4" name="approver" typeRef="tCustomer"/>
+      <annotation name="Description"/>
+      <rule id="_rule">
+        <inputEntry id="_rule_input_1">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="_rule_input_2">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="_rule_input_3">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="_rule_input_4">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="_rule_input_5">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="_rule_input_6">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="_rule_output_1">
+          <text>0</text>
+        </outputEntry>
+        <outputEntry id="_rule_output_2">
+          <text>&quot;&quot;</text>
+        </outputEntry>
+        <outputEntry id="_rule_output_3">
+          <text>null</text>
+        </outputEntry>
+        <outputEntry id="_rule_output_4">
+          <text>null</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Placeholder: matches everything. Add your rules above this one.</text>
+        </annotationEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="_diagram" name="Default diagram" useAlternativeInputDataShape="false">
+      <dmndi:DMNShape id="_decision_shape" dmnElementRef="_decision" isCollapsed="false" isListedInputData="false">
+        <dc:Bounds x="60" y="80" width="160" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_input_1_shape" dmnElementRef="_input_1" isCollapsed="false" isListedInputData="false">
+        <dc:Bounds x="60" y="300" width="160" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="_requirement_1_edge" dmnElementRef="_requirement_1" sourceElement="_input_1_shape" targetElement="_decision_shape">
+        <di:waypoint x="140" y="300"/>
+        <di:waypoint x="140" y="160"/>
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

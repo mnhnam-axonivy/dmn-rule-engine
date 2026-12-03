@@ -5,6 +5,7 @@
       "label": "build",
       "type": "shell",
       "command": "pnpm run build",
+      "options": { "cwd": "${workspaceFolder}/rule-engine-vscode" },
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
     }
