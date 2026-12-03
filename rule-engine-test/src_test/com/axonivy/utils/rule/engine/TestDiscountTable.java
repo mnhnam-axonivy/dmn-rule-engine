@@ -23,7 +23,7 @@ import ch.ivyteam.ivy.environment.IvyTest;
 class TestDiscountTable {
 
   @Test
-  void tableOfTheProjectFile() {
+  void tableOfTheProjectFile_andTheRuleThatDecided() {
     DiscountTable.Table table = DiscountTable.of(null);
 
     assertThat(table.hitPolicy()).isEqualTo("FIRST");
@@ -34,11 +34,6 @@ class TestDiscountTable {
     assertThat(silver.getInputs()).containsExactly("\"Silver\"", "-");
     assertThat(silver.getOutputs()).containsExactly("2", "\"Silver customer\"");
     assertThat(table.rules().get(4).getInputs()).as("unescaped").containsExactly("\"Silver\"", ">= 10000");
-  }
-
-  @Test
-  void ruleThatDecided_isTheFirstWithTheResult() {
-    DiscountTable.Table table = DiscountTable.of(null);
 
     assertThat(table.matching(result("2", "Silver customer"))).isEqualTo(6);
     assertThat(table.matching(result("8", "Gold, order of 10,000 or more"))).isEqualTo(3);

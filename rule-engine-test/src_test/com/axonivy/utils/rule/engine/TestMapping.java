@@ -39,12 +39,6 @@ import ch.ivyteam.ivy.scripting.objects.Time;
 @IvyTest
 class TestMapping {
 
-  @Test
-  void dataClassProperties_areFoundInDeclarationOrder() {
-    assertThat(BeanProperties.of(Customer.class)).extracting(BeanProperties.Property::name)
-        .containsExactly("name", "segment", "age", "vip", "birthday", "lastContact", "tags", "address");
-  }
-
   /** The values of the type mapping: a text, a number, a truth value, a date, a time and a date and time. */
   @Test
   void typesOfProcessData_andTheirDmnTypes() throws Exception {
@@ -147,11 +141,8 @@ class TestMapping {
     assertThat(ValueConverter.fromJson(new BigDecimal("3.0"), Number.class)).as("Ivy Number").isEqualTo(3);
     assertThat(ValueConverter.fromJson(new BigDecimal("3.25"), Number.class)).isEqualTo(3.25);
     assertThat(ValueConverter.fromJson(null, Integer.class)).isNull();
-  }
 
-  /** The DMN engine gives dates and times as ISO texts: each field gets them in its own type. */
-  @Test
-  void datesAndTimesOfADecision_becomeValuesOfTheField() {
+    // dates and times come as ISO texts: each field gets them in its own type
     assertThat(ValueConverter.fromJson("2026-12-24", Date.class)).isEqualTo(new Date(2026, 12, 24));
     assertThat(ValueConverter.fromJson("2026-12-24", LocalDate.class)).isEqualTo(LocalDate.of(2026, 12, 24));
     assertThat(ValueConverter.fromJson("18:30:00", Time.class)).isEqualTo(new Time(18, 30, 0));
@@ -238,9 +229,12 @@ class TestMapping {
     return map;
   }
 
-  /** For a Business Rule Task that maps nothing yet: it finds its fields by name, as before. */
   @Test
-  void fieldsAreFoundByName() {
+  void fieldsOfADataClass_areFoundTypedAndRead() {
+    assertThat(BeanProperties.of(Customer.class)).as("in declaration order").extracting(BeanProperties.Property::name)
+        .containsExactly("name", "segment", "age", "vip", "birthday", "lastContact", "tags", "address");
+
+    // by name, for a Business Rule Task that maps nothing yet
     assertThat(FieldLocator.findByName(TestData.class, "in", "amount"))
         .get().extracting(FieldLocator.Field::expression).isEqualTo("in.amount");
     assertThat(FieldLocator.findByName(TestData.class, "in", "segment"))
@@ -252,18 +246,12 @@ class TestMapping {
         .as("names of hand-written DMN models may differ in case and blanks")
         .get().extracting(FieldLocator.Field::expression).isEqualTo("in.nextStep");
     assertThat(FieldLocator.findByName(TestData.class, "in", "creditScore")).isEmpty();
-  }
 
-  @Test
-  void fieldsAreTypedByTheirPath() {
     assertThat(FieldLocator.typeOf(TestData.class, "in.customer.age")).contains(Integer.class);
     assertThat(FieldLocator.typeOf(TestData.class, "in.customer.address.city")).as("two levels down")
         .contains(String.class);
     assertThat(FieldLocator.typeOf(TestData.class, "in.customer.unknown")).isEmpty();
-  }
 
-  @Test
-  void fieldsAreReadWithoutCreatingNestedObjects() {
     var data = new TestData();
     assertThat(FieldLocator.read(data, "in.customer.address.city")).contains(java.util.Optional.empty());
     assertThat(data.getCustomer()).as("reading must not change the process data").isNull();

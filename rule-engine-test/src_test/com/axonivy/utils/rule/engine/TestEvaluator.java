@@ -53,7 +53,7 @@ class TestEvaluator {
   }
 
   @Test
-  void aFailedDecision_failsTheEvaluation() {
+  void anAskedDecision_thatFailsOrIsUnknown_isRefused() {
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.failed("discount",
         "Required dependency 'purchaseAmount' not found on node 'discount'"));
 
@@ -64,10 +64,6 @@ class TestEvaluator {
               + "Required dependency 'purchaseAmount' not found on node 'discount'");
           assertThat(ex.details()).hasSize(1);
         });
-  }
-
-  @Test
-  void anUnknownDecision_isNotFound() {
     assertThatThrownBy(() -> RuleEngine.evaluate("discount", "bonus", Map.of()))
         .isInstanceOfSatisfying(RuleEngineApiException.class, ex -> {
           assertThat(ex.code()).isEqualTo(RuleEngineApiException.DECISION_NOT_FOUND);

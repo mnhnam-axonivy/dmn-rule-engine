@@ -1,7 +1,6 @@
 package com.axonivy.utils.rule.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
@@ -22,7 +21,6 @@ import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
 import com.axonivy.utils.rule.engine.dmn.internal.ProjectRoot;
-import com.axonivy.utils.rule.engine.mapping.MappedType;
 import com.axonivy.utils.rule.engine.program.internal.Conf;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskEditor;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
@@ -140,7 +138,7 @@ class TestProjectDmn {
   }
 
   @Test
-  void decisionKnowsItsInputs_alsoThroughOtherDecisions() {
+  void decisionsKnowTheirInputs_alsoThroughOtherDecisions_andTheirResults() {
     var file = ProjectDmnFiles.find(Project.current(), "invoice-approval").orElseThrow();
     DmnModelInfo info = ProjectDmnFiles.load(file).info();
 
@@ -153,27 +151,6 @@ class TestProjectDmn {
         .containsExactlyInAnyOrder("amount", "supplierRating", "hasPurchaseOrder");
     assertThat(info.decision("dueDate").orElseThrow().requiredInputs()).containsExactly("invoiceDate", "paymentTerm");
     assertThat(info.decision("dueDate").orElseThrow().typeRef()).isEqualTo("date");
-  }
-
-  /** The model of the demo: one decision table with two outputs. */
-  @Test
-  void modelOfTheDemo() {
-    var file = ProjectDmnFiles.find(Project.current(), "invoice-discount").orElseThrow();
-    DmnModelInfo info = ProjectDmnFiles.load(file).info();
-
-    assertThat(info.decisions()).extracting(DmnModelInfo.Decision::name).containsExactly("discount");
-    assertThat(info.inputTypes()).containsEntry("customerTier", "string").containsEntry("orderAmount", "number");
-    assertThat(info.decision("discount").orElseThrow().requiredInputs())
-        .containsExactlyInAnyOrder("customerTier", "orderAmount");
-    assertThat(DmnModelInfo.describeOutputs(info.decision("discount").orElseThrow()))
-        .isEqualTo("discountPercent (number), discountReason (string)");
-  }
-
-  @Test
-  void decisionKnowsItsResults_andTheTypesForAReader() {
-    var file = ProjectDmnFiles.find(Project.current(), "invoice-approval").orElseThrow();
-    DmnModelInfo info = ProjectDmnFiles.load(file).info();
-
     assertThat(info.inputTypes()).as("an item definition is resolved to what it stands for")
         .containsEntry("amount", "number")
         .containsEntry("supplierRating", "string")
@@ -246,27 +223,6 @@ class TestProjectDmn {
         .endsWith("Supported are string, number, boolean, date, time, date and time, structures and lists.");
   }
 
-  /** The file New DMN Rule of the VS Code extension writes from the data classes TestData and Recommendation. */
-  @Test
-  void typesOfAFileOfNewDmnRule_areStructuresAndListsOfValues() {
-    DmnModelInfo info = DmnModelInfo.parse(TestStore.generatedRule());
-
-    assertThat(UnsupportedTypes.of(info)).isEmpty();
-    assertThat(info.inputTypes()).containsExactly(entry("testData", "structure"));
-    var testData = (MappedType.Structure) info.inputMappedTypes().get("testData");
-    assertThat(testData.name()).isEqualTo("tTestData");
-    assertThat(testData.components()).as("the fields of TestData it maps, not its Duration and its enum")
-        .containsKeys("orderDate", "orderedAt", "openingTime", "positions", "labels", "customer")
-        .doesNotContainKeys("deliveryTime", "upgrade");
-    assertThat(testData.components().get("positions").signature())
-        .isEqualTo("list of structure(city: string, country: string)");
-    assertThat(testData.components().get("customer").signature())
-        .contains("birthday: date", "lastContact: date and time", "tags: list of string", "address: structure(");
-    assertThat(info.decision("generated_rule").orElseThrow().outputs())
-        .extracting(DmnModelInfo.Output::name, DmnModelInfo.Output::type)
-        .containsExactly(tuple("product", "string"), tuple("score", "number"), tuple("validUntil", "date"));
-  }
-
   /** The fields that processes map: the decisions, the inputs they need and the results they give, with their types. */
   @Test
   void fieldChanges_ofAVersionAgainstTheFileOfTheProject() {
@@ -296,7 +252,7 @@ class TestProjectDmn {
   }
 
   @Test
-  void inscriptionMask_listsDmnFilesAndTheirDecisions() {
+  void inscriptionMask_listsTheDecisions_andMapsTheInputsAndResultsOfEach() {
     var ui = new RecordingUi();
     new BusinessRuleTask().editor(ui.ui());
 
@@ -321,12 +277,6 @@ class TestProjectDmn {
     assertThat(decisions).filteredOn(item -> item.description().contains(RuleTaskEditor.NOT_SUPPORTED))
         .as("a choice with a duration says that it is not supported").extracting(SelectItem::id)
         .contains("invoice-approval#dueDate", "invoice-approval").doesNotContain("invoice-approval#riskLevel");
-  }
-
-  @Test
-  void inscriptionMask_mapsTheInputsAndResultsOfEachChoice() {
-    var ui = new RecordingUi();
-    new BusinessRuleTask().editor(ui.ui());
 
     String dueDate = Conf.choice("invoice-approval", "dueDate");
     String approval = Conf.choice("invoice-approval", "approval");

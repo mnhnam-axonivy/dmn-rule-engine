@@ -17,6 +17,7 @@ import com.axonivy.utils.rule.engine.engine.EngineKind;
 import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException;
 import com.axonivy.utils.rule.engine.engine.internal.Engines;
 import com.axonivy.utils.rule.engine.engine.internal.JitProject;
@@ -57,6 +58,7 @@ class TestDmnEngines {
   }
 
   @Test
+  @SuppressWarnings("unchecked")
   void applicationWithRuleEngineJit_evaluatesWithTheInternalJitExecutor() {
     RuleEngine.engine(null);
 
@@ -66,7 +68,18 @@ class TestDmnEngines {
     assertThat(client.editable()).isTrue();
     assertThat(client.url()).isNull();
     assertThat(client.validate(DISCOUNT).valid()).as("the real engine of rule-engine-jit").isTrue();
-    assertThat(RuleEngine.client()).extracting(RuleEngineClient::kind).isEqualTo(EngineKind.INTERNAL_JIT);
+    assertThat((Map<String, Object>) RuleManagement.info().result()).as("what the Portal shows")
+        .containsEntry("engine", "INTERNAL_JIT").containsEntry("editable", true);
+  }
+
+  @Test
+  void internalEngineFailure_becomesRuleEngineException() {
+    MockDmnEngine.onEvaluate(call -> {
+      throw new IllegalStateException("out of memory");
+    });
+
+    assertThatThrownBy(() -> RuleEngine.client().evaluate(DISCOUNT, Map.of()))
+        .isExactlyInstanceOf(RuleEngineException.class).hasMessageContaining("out of memory");
   }
 
   @Test
@@ -155,17 +168,11 @@ class TestDmnEngines {
     assertThat(execution.workflow().activeCase().customFields()
         .stringField(RuleTaskExecutor.VERSION_FIELD_PREFIX + "discount").getOrNull()).isEqualTo(RuleTaskExecutor.DEPLOYED);
     assertThat(MockDmnEngine.calls()).as("no JIT executor").isEmpty();
-  }
 
-  @Test
-  void businessRuleTask_modelThatTheServiceDoesNotHold_raisesDmnError(BpmClient client) {
-    MockDecisionService.reset();
-    MockDecisionService.onEvaluate(call -> null);
-
-    TestData result = TestBusinessRuleTask.run(client, "demoDiscount", TestBusinessRuleTask.sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.DMN);
-    assertThat(result.getErrorMessage()).contains("holds no model 'discount'");
+    MockDecisionService.onEvaluate(any -> null);
+    TestData notHeld = TestBusinessRuleTask.run(client, "demoDiscount", TestBusinessRuleTask.sampleData());
+    assertThat(notHeld.getErrorCode()).isEqualTo(RuleErrors.DMN);
+    assertThat(notHeld.getErrorMessage()).contains("holds no model 'discount'");
   }
 
   @Test
@@ -198,12 +205,5 @@ class TestDmnEngines {
     var models = (List<Map<String, Object>>) RuleManagement.models().result();
     assertThat(models).as("the files of the projects, not the stored versions")
         .allSatisfy(model -> assertThat(model).containsEntry("stored", false));
-  }
-
-  @Test
-  @SuppressWarnings("unchecked")
-  void portal_knowsTheEngine() {
-    var jit = (Map<String, Object>) RuleManagement.info().result();
-    assertThat(jit).containsEntry("engine", "INTERNAL_JIT").containsEntry("editable", true);
   }
 }
