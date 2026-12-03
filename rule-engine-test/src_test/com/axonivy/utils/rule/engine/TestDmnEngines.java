@@ -149,6 +149,17 @@ class TestDmnEngines {
     assertThatThrownBy(() -> client.evaluateModel("unknown", Map.of())).isInstanceOfSatisfying(
         RuleEngineApiException.class, ex -> assertThat(ex.code()).isEqualTo(RuleEngineApiException.MODEL_NOT_FOUND))
         .hasMessageContaining("holds no model 'unknown'");
+
+    MockDecisionService.onEvaluate(failing -> """
+        {"decisionResults": [
+          {"decisionName": "discount", "result": 5, "evaluationStatus": "SUCCEEDED", "messages": []},
+          {"decisionName": "special", "result": null, "evaluationStatus": "SKIPPED",
+           "messages": [{"severity": "ERROR", "message": "Required dependency 'lines' not found"}]}],
+         "messages": [{"severity": "ERROR", "message": "Required dependency 'lines' not found"}]}""");
+    var partly = client.evaluateModel("invoice discount", Map.of());
+    assertThat(partly.decision("discount").orElseThrow().result()).as("the service answers 500 if another decision fails")
+        .isEqualTo(5);
+    assertThat(partly.decision("special").orElseThrow().succeeded()).isFalse();
   }
 
   @Test

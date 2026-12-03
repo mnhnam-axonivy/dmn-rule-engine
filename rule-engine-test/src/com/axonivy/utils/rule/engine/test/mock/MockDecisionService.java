@@ -80,7 +80,13 @@ public class MockDecisionService implements DecisionService {
       return Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_HTML)
           .entity("<html><body><h1>Resource not found</h1></body></html>").build();
     }
-    return Response.ok(answer, MediaType.APPLICATION_JSON).build();
+    // like the service: 500 with the whole result if a decision did not succeed
+    boolean failed = false;
+    for (JsonNode decision : MAPPER.readTree(answer).path("decisionResults")) {
+      failed |= !"SUCCEEDED".equals(decision.path("evaluationStatus").asString());
+    }
+    return Response.status(failed ? Response.Status.INTERNAL_SERVER_ERROR : Response.Status.OK)
+        .type(MediaType.APPLICATION_JSON).entity(answer).build();
   }
 
   private static String answer(String model, JsonNode input) {
