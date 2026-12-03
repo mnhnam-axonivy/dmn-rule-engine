@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -36,7 +37,12 @@ class RuleEngineContainerTest {
   private static final String JIT_URL = url("RULE_ENGINE_JIT_URL", "http://localhost:8090");
   private static final String DMN_URL = url("RULE_ENGINE_DMN_URL", "http://localhost:8091");
   private static final Duration TIMEOUT = Duration.ofSeconds(20);
-  private static final Map<String, Object> GOLD = Map.of("customerTier", "Gold", "orderAmount", 1500);
+  /** The one input of the model, as New DMN Rule wrote it: the invoice, with one accessory line. */
+  private static final Map<String, Object> GOLD = Map.of("invoice", Map.of("customerTier", "Gold", "orderAmount", 1500,
+      "lines", List.of(Map.of("product", "Monitor", "category", "Accessories", "quantity", 1, "unitPrice", 1500,
+          "amount", 1500))));
+  private static final Map<String, Object> GOLD_DISCOUNT = Map.of("discountPercent", 5, "discountReason", "Gold customer",
+      "specialDiscountPercent", 0, "specialDiscountReason", "No special discount");
 
   @BeforeEach
   void setup() {
@@ -65,8 +71,7 @@ class RuleEngineContainerTest {
 
     assertThat(client.kind()).isEqualTo(EngineKind.EXTERNAL_JIT);
     assertThat(client.validate(dmn).valid()).isTrue();
-    assertThat(client.evaluate(dmn, GOLD).decision("discount").orElseThrow().result())
-        .isEqualTo(Map.of("discountPercent", 5, "discountReason", "Gold customer"));
+    assertThat(client.evaluate(dmn, GOLD).decision("invoice_discount").orElseThrow().result()).isEqualTo(GOLD_DISCOUNT);
   }
 
   @Test
@@ -74,8 +79,8 @@ class RuleEngineContainerTest {
     RuleEngineClient client = external(DMN_URL);
 
     assertThat(client.kind()).isEqualTo(EngineKind.EXTERNAL_RUNTIME);
-    assertThat(client.evaluateModel("invoice-discount", GOLD).decision("discount").orElseThrow().result())
-        .isEqualTo(Map.of("discountPercent", 5, "discountReason", "Gold customer"));
+    assertThat(client.evaluateModel("invoice-discount", GOLD).decision("invoice_discount").orElseThrow().result())
+        .isEqualTo(GOLD_DISCOUNT);
     assertThatThrownBy(() -> client.evaluateModel("no-such-model", GOLD))
         .isInstanceOfSatisfying(RuleEngineApiException.class,
             ex -> assertThat(ex.code()).isEqualTo(RuleEngineApiException.MODEL_NOT_FOUND));
@@ -91,6 +96,7 @@ class RuleEngineContainerTest {
     assertThat(execution.subResult().param("errorMessage", String.class)).isNullOrEmpty();
     assertThat(invoice.getDiscountPercent()).isEqualByComparingTo("2");
     assertThat(invoice.getDiscountReason()).isEqualTo("Silver customer");
+    assertThat(invoice.getSpecialDiscountPercent()).as("from the lines").isEqualByComparingTo("0.5");
     assertThat(execution.workflow().activeCase().customFields()
         .stringField(RuleTaskExecutor.VERSION_FIELD_PREFIX + "invoice-discount").getOrNull())
         .isEqualTo(RuleTaskExecutor.DEPLOYED);

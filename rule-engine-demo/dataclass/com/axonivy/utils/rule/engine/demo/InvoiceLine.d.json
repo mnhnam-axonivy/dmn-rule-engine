@@ -8,6 +8,10 @@
       "name": "product"
     },
     {
+      "name": "category",
+      "comment": "Hardware, Accessories, Software or Services. The special discount reads the lines by category."
+    },
+    {
       "name": "quantity",
       "type": "java.lang.Integer"
     },

@@ -37,9 +37,9 @@ import ch.ivyteam.ivy.scripting.objects.Date;
 class RuleEngineJitTest {
 
   private static final String DEMO = DiscountTable.MODEL;
-  /** The Silver discount in dmn/invoice-discount.dmn, whatever its formatting. */
+  /** The discount of rule 13 in dmn/invoice-discount.dmn, Silver with 4 categories, whatever its formatting. */
   private static final Pattern SILVER =
-      Pattern.compile("(?<=<outputEntry id=\"_discount_rule_6_out_1\">\\s{0,40}<text>)2(?=</text>)");
+      Pattern.compile("(?<=<outputEntry id=\"_rule_13_output_1\">\\s{0,40}<text>)2(?=</text>)");
 
   @BeforeEach
   public void setup() {
@@ -58,22 +58,46 @@ class RuleEngineJitTest {
     assertThat(invoice.getDiscountPercent()).isEqualByComparingTo("2");
     assertThat(invoice.getDiscountReason()).isEqualTo("Silver customer");
     assertThat(invoice.getDiscountAmount()).isEqualByComparingTo("184.00");
-    assertThat(invoice.getTotal()).isEqualByComparingTo("9016.00");
+    assertThat(invoice.getSpecialDiscountPercent()).as("4 categories in the lines").isEqualByComparingTo("0.5");
+    assertThat(invoice.getSpecialDiscountReason()).isEqualTo("Complete workplace: 4 categories");
+    assertThat(invoice.getSpecialDiscountAmount()).isEqualByComparingTo("46.00");
+    assertThat(invoice.getTotal()).isEqualByComparingTo("8970.00");
 
     Integer decided = TestBusinessRuleTask.decidedBy(execution, DEMO);
     assertThat(decided).as("the version that decided is stored on the case").isNotNull().isPositive();
     assertThat(RuleEngine.versions(DEMO)).filteredOn(ModelVersion::isActive).extracting(ModelVersion::version)
         .containsExactly(decided);
-    assertThat(DiscountTable.of(decided).matching(invoice)).as("the rule the page marks").isEqualTo(6);
+    assertThat(DiscountTable.of(decided).matching(invoice)).as("the rule the page marks").isEqualTo(13);
+  }
+
+  /** The special discount counts the 3 accessory lines and the 4 categories of the sample. */
+  @Test
+  void demoInvoice_otherTier_otherRule(BpmClient client) {
+    assertThat(discount(client, "Standard", 4)).isEqualTo("0 No discount + 0.5 Complete workplace: 4 categories = 9154.00");
+    assertThat(discount(client, "Gold", 4)).isEqualTo("5 Gold customer + 1 Gold, 3 or more accessory lines = 8648.00");
+    assertThat(discount(client, "Platinum", 4)).isEqualTo("8 Platinum customer + 0.5 Complete workplace: 4 categories = 8418.00");
+    assertThat(discount(client, "Silver", 5)).as("a fifth laptop: 10,400")
+        .isEqualTo("4 Silver, order of 10,000 or more + 0.5 Complete workplace: 4 categories = 9932.00");
+    assertThat(discount(client, "Gold", 5)).isEqualTo("8 Gold, order of 10,000 or more + 1 Gold, 3 or more accessory lines = 9464.00");
   }
 
   @Test
-  void demoInvoice_otherTier_otherRule(BpmClient client) {
-    assertThat(discount(client, "Standard", 4)).isEqualTo("0 No discount 9200.00");
-    assertThat(discount(client, "Gold", 4)).isEqualTo("5 Gold customer 8740.00");
-    assertThat(discount(client, "Platinum", 4)).isEqualTo("8 Platinum customer 8464.00");
-    assertThat(discount(client, "Silver", 5)).as("a fifth laptop: 10,400").isEqualTo("4 Silver, order of 10,000 or more 9984.00");
-    assertThat(discount(client, "Gold", 5)).isEqualTo("8 Gold, order of 10,000 or more 9568.00");
+  void specialDiscount_readsTheCategoriesOfTheLines(BpmClient client) {
+    Invoice gold = InvoiceSamples.standard();
+    gold.setCustomerTier("Gold");
+    gold.getLines().get(3).setCategory("Hardware");
+    Invoice twoCategories = InvoiceSamples.standard();
+    twoCategories.getLines().forEach(line -> line.setCategory("Hardware"));
+    twoCategories.getLines().get(1).setCategory("Software");
+
+    Invoice twoAccessoryLines = TestInvoicePricing.price(client, gold);
+    Invoice nothingSpecial = TestInvoicePricing.price(client, twoCategories);
+
+    assertThat(twoAccessoryLines.getSpecialDiscountReason()).as("2 accessory lines, still 4 categories")
+        .isEqualTo("Complete workplace: 4 categories");
+    assertThat(nothingSpecial.getSpecialDiscountPercent()).isEqualByComparingTo("0");
+    assertThat(nothingSpecial.getSpecialDiscountReason()).isEqualTo("No special discount");
+    assertThat(nothingSpecial.getTotal()).isEqualByComparingTo("9016.00");
   }
 
   /** dmn-generator.test.ts of rule-engine-vscode checks that the generator still writes these files. */
@@ -140,10 +164,10 @@ class RuleEngineJitTest {
     var activationExecution = TestInvoicePricing.execute(client, InvoiceSamples.standard());
     Invoice afterActivation = activationExecution.subResult().param("invoice", Invoice.class);
     assertThat(silverDiscount(afterActivation)).as("live without restart or deployment").isEqualTo(3);
-    assertThat(afterActivation.getTotal()).isEqualByComparingTo("8924.00");
+    assertThat(afterActivation.getTotal()).isEqualByComparingTo("8878.00");
     assertThat(TestBusinessRuleTask.decidedBy(activationExecution, DEMO)).isEqualTo(draft.version());
-    assertThat(DiscountTable.of(draft.version()).rules().get(5).getOutputs()).as("the table the page shows")
-        .containsExactly("3", "\"Silver customer\"");
+    assertThat(DiscountTable.of(draft.version()).rules().get(12).getOutputs()).as("the table the page shows")
+        .containsExactly("3", "\"Silver customer\"", "0.5", "\"Complete workplace: 4 categories\"");
 
     // redeployment
     ModelDeployer.reset();
@@ -167,14 +191,15 @@ class RuleEngineJitTest {
         });
   }
 
-  /** @return percent, reason and total of the sample invoice */
+  /** @return both discounts of the sample invoice, with their reasons, and its total */
   private static String discount(BpmClient client, String tier, int laptops) {
     Invoice sample = InvoiceSamples.standard();
     sample.setCustomerTier(tier);
     sample.getLines().get(0).setQuantity(laptops);
     Invoice invoice = TestInvoicePricing.price(client, sample);
-    return invoice.getDiscountPercent().stripTrailingZeros().toPlainString() + " " + invoice.getDiscountReason() + " "
-        + invoice.getTotal().toPlainString();
+    return invoice.getDiscountPercent().stripTrailingZeros().toPlainString() + " " + invoice.getDiscountReason() + " + "
+        + invoice.getSpecialDiscountPercent().stripTrailingZeros().toPlainString() + " " + invoice.getSpecialDiscountReason()
+        + " = " + invoice.getTotal().toPlainString();
   }
 
   private static int silverDiscount(BpmClient client) {

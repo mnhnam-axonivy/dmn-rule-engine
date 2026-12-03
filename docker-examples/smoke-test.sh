@@ -6,7 +6,7 @@ set -euo pipefail
 JIT_URL="${JIT_URL:-http://localhost:8090}"
 DMN_URL="${DMN_URL:-http://localhost:8091}"
 MODEL="$(dirname "$0")/../rule-engine-demo/dmn/invoice-discount.dmn"
-INPUT='{"customerTier":"Gold","orderAmount":1500}'
+INPUT='{"invoice":{"customerTier":"Gold","orderAmount":1500,"lines":[{"product":"Monitor","category":"Accessories","quantity":1,"unitPrice":1500,"amount":1500}]}}'
 EXPECTED='"discountPercent":5'
 # on Windows, python3 may be the Store stub
 for PYTHON in python3 python; do

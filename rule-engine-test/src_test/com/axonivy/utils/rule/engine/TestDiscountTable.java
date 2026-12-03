@@ -22,24 +22,29 @@ import ch.ivyteam.ivy.environment.IvyTest;
 @IvyTest
 class TestDiscountTable {
 
+  /** As New DMN Rule wrote it, with two columns that compute their values from the lines. */
   @Test
   void tableOfTheProjectFile_andTheRuleThatDecided() {
     DiscountTable.Table table = DiscountTable.of(null);
 
+    assertThat(table.decision()).isEqualTo("invoice_discount");
     assertThat(table.hitPolicy()).isEqualTo("FIRST");
-    assertThat(table.inputs()).containsExactly("customerTier", "orderAmount");
-    assertThat(table.outputs()).containsExactly("discountPercent", "discountReason");
-    assertThat(table.rules()).extracting(RuleRow::getNumber).containsExactly(1, 2, 3, 4, 5, 6, 7);
-    RuleRow silver = table.rules().get(5);
-    assertThat(silver.getInputs()).containsExactly("\"Silver\"", "-");
-    assertThat(silver.getOutputs()).containsExactly("2", "\"Silver customer\"");
-    assertThat(table.rules().get(4).getInputs()).as("unescaped").containsExactly("\"Silver\"", ">= 10000");
+    assertThat(table.inputs()).containsExactly("invoice.customerTier", "invoice.orderAmount", "accessory lines", "categories");
+    assertThat(table.inputExpressions()).containsExactly("invoice.customerTier", "invoice.orderAmount",
+        "count(invoice.lines[category = \"Accessories\"])", "count(distinct values(invoice.lines.category))");
+    assertThat(table.outputs())
+        .containsExactly("discountPercent", "discountReason", "specialDiscountPercent", "specialDiscountReason");
+    assertThat(table.rules()).hasSize(16);
+    RuleRow silver = table.rules().get(12);
+    assertThat(silver.getInputs()).as("unescaped").containsExactly("\"Silver\"", "-", "-", ">= 4");
+    assertThat(silver.getOutputs()).containsExactly("2", "\"Silver customer\"", "0.5", "\"Complete workplace: 4 categories\"");
 
-    assertThat(table.matching(result("2", "Silver customer"))).isEqualTo(6);
-    assertThat(table.matching(result("8", "Gold, order of 10,000 or more"))).isEqualTo(3);
-    assertThat(table.matching(result("8.00", "Platinum customer"))).as("the same number").isEqualTo(2);
-    assertThat(table.matching(result("0", "No discount"))).isEqualTo(7);
-    assertThat(table.matching(result("3", "Silver customer"))).as("no rule gives this result").isNull();
+    assertThat(table.matching(result("2", "Silver customer", "0.5", "Complete workplace: 4 categories"))).isEqualTo(13);
+    assertThat(table.matching(result("5", "Gold customer", "1", "Gold, 3 or more accessory lines"))).isEqualTo(8);
+    assertThat(table.matching(result("8.00", "Platinum customer", "0", "No special discount"))).as("the same number")
+        .isEqualTo(4);
+    assertThat(table.matching(result("3", "Silver customer", "0", "No special discount"))).as("no rule gives this result")
+        .isNull();
   }
 
   @Test
@@ -47,20 +52,27 @@ class TestDiscountTable {
     String keyAccount = Files.readString(Project.current().directory()
         .resolve("src_test/com/axonivy/utils/rule/engine/scenario/invoice-discount-key-account.dmn.xml"));
 
-    DiscountTable.Table table = DiscountTable.read(keyAccount);
+    DiscountTable.Table table = DiscountTable.read(keyAccount, "discount");
 
     assertThat(table.inputs()).containsExactly("customerTier", "orderAmount", "customer");
     assertThat(table.rules()).hasSize(8);
     assertThat(table.rules().get(0).getInputs()).containsExactly("-", "-", "\"Bluebird Architects\"");
     assertThat(table.matching(result("10", "Key account: framework contract"))).isEqualTo(1);
     assertThatThrownBy(() -> DiscountTable.read("<definitions xmlns=\"https://www.omg.org/spec/DMN/20230324/MODEL/\"/>"))
-        .hasMessageContaining("no decision table 'discount'");
+        .hasMessageContaining("no decision table 'invoice_discount'");
   }
 
   private static Invoice result(String percent, String reason) {
     var invoice = new Invoice();
     invoice.setDiscountPercent(new BigDecimal(percent));
     invoice.setDiscountReason(reason);
+    return invoice;
+  }
+
+  private static Invoice result(String percent, String reason, String specialPercent, String specialReason) {
+    var invoice = result(percent, reason);
+    invoice.setSpecialDiscountPercent(new BigDecimal(specialPercent));
+    invoice.setSpecialDiscountReason(specialReason);
     return invoice;
   }
 }

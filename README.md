@@ -28,7 +28,7 @@ User documentation: [rule-engine-product/README.md](rule-engine-product/README.m
 | [rule-engine](rule-engine) | Ivy connector: program element `BusinessRuleTask`, the versions of the models in the file area of the application (`VersionStore`), clients of the DMN engines, mapping, Java API `RuleEngine`. No jar of Apache KIE. |
 | [rule-engine-jit](rule-engine-jit) | The DMN engine of the Kogito JIT executor inside the Ivy Engine, with the jars of Apache KIE (27 MB). Without it in the application, the connector uses the external engine at `RuleEngine.Url`. |
 | [rule-engine-editor](rule-engine-editor) | The DMN editor dialog `RuleEditor` with the Apache KIE DMN editor (11 MB), for the Portal and any process. A project of its own beside the connector, which it requires: deploy it where rules are changed in the browser. |
-| [rule-engine-demo](rule-engine-demo) | The demo: an invoice with five lines whose discount is decided by one decision table, `dmn/invoice-discount.dmn`, from the customer tier and the order amount; a page to change the invoice and see the rule that decided. |
+| [rule-engine-demo](rule-engine-demo) | The demo: an invoice whose discounts are decided by `dmn/invoice-discount.dmn`, a model as New DMN Rule creates it: the whole invoice in, its lines included, and one result out. A page to change the invoice and see the rule that decided. |
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and with the real one. |
 | [rule-engine-product](rule-engine-product) | Market product: README, product.json. |
 | [rule-engine-vscode](rule-engine-vscode) | The VS Code extension beside the Axon Ivy Designer: **New DMN Rule** writes a decision table from data classes of the project. A pnpm workspace, not a Maven module, see its [README](rule-engine-vscode/README.md). |
@@ -44,7 +44,7 @@ build puts the jars into `target/lib/mvn-deps` and the `.iar` of the project.
 Build `rule-engine-jit` once, `mvn package -pl rule-engine,rule-engine-jit`, so the Designer finds the jars. Then
 import `rule-engine`, `rule-engine-jit`, `rule-engine-demo` and `rule-engine-editor` into the Designer and start
 `InvoicePricingDemo/start.ivp`: an invoice
-with five lines and its discount, decided by the rules. Change the customer tier or a quantity and click
+with six lines and its discounts, decided by the rules. Change the customer tier, a quantity or a category and click
 **Apply rules**. Change the rules in the Portal or in the editor dialog of `rule-engine-editor`, or change the `.dmn`
 file of the project, and apply them again.
 

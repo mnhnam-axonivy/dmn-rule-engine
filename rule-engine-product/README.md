@@ -20,21 +20,22 @@ The Axon Ivy Rules Engine is based on Kogito and Drools from the open source pro
 
 ## Demo
 
-Start `InvoicePricingDemo/start.ivp`: an invoice with five lines. Its discount is decided by one decision table,
-`dmn/invoice-discount.dmn`, from the customer tier and the order amount. Change the invoice, click **Apply rules**,
-and see which rule decided.
+Start `InvoicePricingDemo/start.ivp`: an invoice with six lines. Its discount and its special discount are decided by
+`dmn/invoice-discount.dmn`, a model as New DMN Rule creates it: input the data class `Invoice`, output the data class
+`InvoiceDiscount`. Change the invoice, click **Apply rules**, and see which rule decided.
 
 | Part | What it shows |
 | --- | --- |
-| Dialog `InvoicePricingDialog` | The customer, the customer tier and five lines. **Apply rules** shows the order amount, the discount with its reason and the total, and the table of the version that decided, with the rule that matched marked. |
-| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. The Business Rule Task maps `in.invoice.customerTier` and `in.invoice.orderAmount` to the inputs of the decision, and its results to `in.invoice.discountPercent` and `in.invoice.discountReason`. A Script applies the discount. An error comes back in `errorCode` and `errorMessage`. |
-| `dmn/invoice-discount.dmn` | One decision table, hit policy FIRST: seven rules from Platinum to Standard, for orders below and from 10,000. |
+| Dialog `InvoicePricingDialog` | The customer, the customer tier and six lines with their categories. **Apply rules** shows the order amount, both discounts with their reasons and the total, and the table of the version that decided, with the rule that matched marked. |
+| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. The Business Rule Task gives `in.invoice`, its lines included, to the one input `invoice`, and maps the columns of the result to `discountPercent`, `discountReason`, `specialDiscountPercent` and `specialDiscountReason` of `in.invoice`. A Script applies both discounts. An error comes back in `errorCode` and `errorMessage`. |
+| `dmn/invoice-discount.dmn` | The decision table `invoice_discount`, hit policy FIRST, as New DMN Rule wrote it and then narrowed to the columns the rules read: `invoice.customerTier`, `invoice.orderAmount`, and two that compute their values from the lines in FEEL, `count(invoice.lines[category = "Accessories"])` and `count(distinct values(invoice.lines.category))`. Its 16 rules give the discount by tier and order amount, and the special discount: 1 % for Gold customers with 3 or more accessory lines, 0.5 % for 4 categories. |
 
 Try this on the page:
 
-1. Tier **Gold** instead of Silver: 5 % instead of 2 %.
-2. **5** laptops instead of 4: the order is 10,400, and the rule for orders of 10,000 or more decides.
-3. In the Portal (Rule Management), change the discount of "Silver customer" from 2 to 3 %, save and
+1. Tier **Gold** instead of Silver: 5 % instead of 2 %, and 1 % special discount for the 3 accessory lines.
+2. Change a line to another category: fewer accessory lines or categories, another special discount.
+3. **5** laptops instead of 4: the order is 10,400, and the rule for orders of 10,000 or more decides.
+4. In the Portal (Rule Management), change the discount of "Silver customer" from 2 to 3 %, save and
    activate, then **Apply rules** again: the page shows the new version and its table, without a deployment. Roll back
    and it is as before.
 

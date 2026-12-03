@@ -68,7 +68,7 @@ class TestRuleManagement {
     assertThat(byName(models, "invoice-approval")).containsEntry("stored", false).containsEntry("versionCount", 0);
     Map<String, Object> demo = byName(models, "invoice-discount");
     assertThat(demo).containsEntry("stored", false).containsEntry("file", "invoice-discount.dmn")
-        .containsEntry("decisions", List.of("discount"));
+        .containsEntry("decisions", List.of("invoice_discount"));
     assertThat((String) demo.get("project")).as("a required project").startsWith("rule-engine-demo");
     assertThat(MockDmnEngine.calls()).as("listing needs no DMN engine").isEmpty();
   }

@@ -24,19 +24,24 @@ import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * The decision table <code>discount</code> of the model invoice-discount, as the page of the demo shows it: every
- * cell as its FEEL text, read from the version that decided.
+ * A decision table of the model invoice-discount, as the page of the demo shows it: every cell as its FEEL text, read
+ * from the version that decided.
  */
 public final class DiscountTable {
 
   public static final String MODEL = "invoice-discount";
-  public static final String DECISION = "discount";
+  /** The decision New DMN Rule named after the model. */
+  public static final String DECISION = "invoice_discount";
+  /** The tables the page shows, in this order. */
+  public static final List<String> DECISIONS = List.of(DECISION);
 
   /**
-   * @param inputs the input columns, e.g. customerTier
+   * @param inputs the labels of the input columns, e.g. accessory lines
+   * @param inputExpressions the FEEL of each input column, e.g. <code>count(invoice.lines[category = "Accessories"])</code>
    * @param outputs the output columns, e.g. discountPercent
    */
-  public record Table(String hitPolicy, List<String> inputs, List<String> outputs, List<RuleRow> rules) {
+  public record Table(String decision, String hitPolicy, List<String> inputs, List<String> inputExpressions,
+      List<String> outputs, List<RuleRow> rules) {
 
     /**
      * The DMN engine answers the result, not the rule. With the hit policy FIRST the rule that decided is the first one
@@ -48,6 +53,8 @@ public final class DiscountTable {
       var result = new HashMap<String, Object>();
       result.put("discountPercent", invoice.getDiscountPercent());
       result.put("discountReason", invoice.getDiscountReason());
+      result.put("specialDiscountPercent", invoice.getSpecialDiscountPercent());
+      result.put("specialDiscountReason", invoice.getSpecialDiscountReason());
       for (RuleRow rule : rules) {
         if (gives(rule, result)) {
           return rule.getNumber();
@@ -84,25 +91,37 @@ public final class DiscountTable {
 
   /** @param version a stored version of the model, e.g. the one that decided; null for the project file */
   public static Table of(Integer version) {
-    return read(dmn(version));
+    return of(version, DECISION);
   }
 
-  /** @return the table discount of a DMN file */
+  public static Table of(Integer version, String decision) {
+    return read(dmn(version), decision);
+  }
+
+  /** @return the table invoice_discount of a DMN file */
   public static Table read(String dmn) {
-    Element table = decisionTable(parse(dmn));
+    return read(dmn, DECISION);
+  }
+
+  public static Table read(String dmn, String decision) {
+    Element table = decisionTable(parse(dmn), decision);
     var inputs = new ArrayList<String>();
+    var expressions = new ArrayList<String>();
     var outputs = new ArrayList<String>();
     var rules = new ArrayList<RuleRow>();
     for (Element child : children(table)) {
       switch (child.getLocalName()) {
-        case "input" -> inputs.add(child.getAttribute("label").isEmpty() ? text(child) : child.getAttribute("label"));
+        case "input" -> {
+          expressions.add(text(child));
+          inputs.add(child.getAttribute("label").isEmpty() ? text(child) : child.getAttribute("label"));
+        }
         case "output" -> outputs.add(child.getAttribute("name").isEmpty() ? child.getAttribute("label") : child.getAttribute("name"));
         case "rule" -> rules.add(rule(child, rules.size() + 1));
         default -> { /* annotations */ }
       }
     }
     String hitPolicy = table.getAttribute("hitPolicy").isEmpty() ? "UNIQUE" : table.getAttribute("hitPolicy");
-    return new Table(hitPolicy, inputs, outputs, rules);
+    return new Table(decision, hitPolicy, inputs, expressions, outputs, rules);
   }
 
   private static RuleRow rule(Element rule, int number) {
@@ -123,18 +142,18 @@ public final class DiscountTable {
     return row;
   }
 
-  private static Element decisionTable(Document document) {
+  private static Element decisionTable(Document document, String name) {
     var decisions = document.getElementsByTagNameNS("*", "decision");
     for (int i = 0; i < decisions.getLength(); i++) {
       var decision = (Element) decisions.item(i);
-      if (DECISION.equals(decision.getAttribute("name"))) {
+      if (name.equals(decision.getAttribute("name"))) {
         var tables = decision.getElementsByTagNameNS("*", "decisionTable");
         if (tables.getLength() > 0) {
           return (Element) tables.item(0);
         }
       }
     }
-    throw new IllegalStateException("The model has no decision table '" + DECISION + "'.");
+    throw new IllegalStateException("The model has no decision table '" + name + "'.");
   }
 
   /** @return the content of the first text element inside, e.g. of an inputEntry */

@@ -23,7 +23,6 @@
   margin-bottom: 16px;
 }
 .ip-title { margin: 0 0 4px; font-size: 1.75rem; font-weight: 600; }
-.ip-lead { margin: 0; max-width: 72ch; color: var(--ip-muted); line-height: 1.5; }
 .ip-version {
   display: flex;
   flex-direction: column;
@@ -62,8 +61,9 @@
 
 /* On a phone the lines scroll inside the card instead of squeezing the product column away. */
 .ip-lines .ui-datatable-tablewrapper { overflow-x: auto; }
-.ip-lines table { min-width: 640px; }
+.ip-lines table { min-width: 780px; }
 .ip-lines .ip-col-no { width: 3rem; text-align: center; }
+.ip-lines .ip-col-category { width: 11rem; }
 .ip-lines .ip-col-qty { width: 7rem; }
 .ip-lines .ip-col-price { width: 9rem; }
 .ip-lines .ip-col-result { width: 9rem; text-align: right; background: var(--ip-subtle); }
@@ -111,3 +111,8 @@
 .ip-dmn-matched td { background: var(--ip-match); }
 .ip-dmn-matched td:first-child { box-shadow: inset 4px 0 0 var(--ip-match-edge); color: var(--ip-text); font-weight: 600; }
 .ip-try { margin: 12px 0 0; line-height: 1.6; }
+.ip-rule-table + .ip-rule-table { margin-top: 20px; }
+.ip-rule-table h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+/* the FEEL of a computed column, under its label */
+.ip-feel { display: block; font-weight: 400; color: var(--ip-muted); }
+.ip-feel code { font-size: 0.75rem; }

@@ -73,11 +73,12 @@
       "config" : {
         "javaClass" : "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig" : {
-          "decision" : "invoice-discount#discount",
-          "decision[invoice-discount#discount].input.customerTier" : "in.invoice.customerTier",
-          "decision[invoice-discount#discount].input.orderAmount" : "in.invoice.orderAmount",
-          "decision[invoice-discount#discount].output.discountPercent" : "in.invoice.discountPercent",
-          "decision[invoice-discount#discount].output.discountReason" : "in.invoice.discountReason"
+          "decision" : "invoice-discount#invoice_discount",
+          "decision[invoice-discount#invoice_discount].input.invoice" : "in.invoice",
+          "decision[invoice-discount#invoice_discount].output.discountPercent" : "in.invoice.discountPercent",
+          "decision[invoice-discount#invoice_discount].output.discountReason" : "in.invoice.discountReason",
+          "decision[invoice-discount#invoice_discount].output.specialDiscountPercent" : "in.invoice.specialDiscountPercent",
+          "decision[invoice-discount#invoice_discount].output.specialDiscountReason" : "in.invoice.specialDiscountReason"
         }
       },
       "visual" : {
@@ -111,15 +112,14 @@
     }, {
       "id" : "f6",
       "type" : "Script",
-      "name" : "Apply the discount",
+      "name" : "Apply the discounts",
       "config" : {
         "output" : {
           "code" : [
-            "import java.math.RoundingMode;",
+            "import com.axonivy.utils.rule.engine.demo.InvoiceTotals;",
             "",
-            "in.invoice.discountAmount = in.invoice.orderAmount.multiply(in.invoice.discountPercent).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);",
-            "in.invoice.total = in.invoice.orderAmount.subtract(in.invoice.discountAmount);",
-            "ivy.log.info(\"Invoice \" + in.invoice.number + \": \" + in.invoice.discountPercent + \"% (\" + in.invoice.discountReason + \"), total \" + in.invoice.total);"
+            "InvoiceTotals.apply(in.invoice);",
+            "ivy.log.info(\"Invoice \" + in.invoice.number + \": \" + in.invoice.discountPercent + \"% (\" + in.invoice.discountReason + \") and \" + in.invoice.specialDiscountPercent + \"% (\" + in.invoice.specialDiscountReason + \"), total \" + in.invoice.total);"
           ]
         }
       },
@@ -146,9 +146,8 @@
       "id" : "f30",
       "type" : "ProcessAnnotation",
       "name" : [
-        "The Business Rule Task maps in.invoice.customerTier and in.invoice.orderAmount",
-        "to the inputs of the decision discount, and its results",
-        "discountPercent and discountReason to the fields of in.invoice."
+        "The Business Rule Task sends in.invoice to the rules",
+        "and writes their result to the discount fields."
       ],
       "visual" : {
         "at" : { "x" : 400, "y" : 248 },

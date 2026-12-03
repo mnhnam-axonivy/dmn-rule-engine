@@ -30,8 +30,10 @@ class TestInvoicePricing {
   }
 
   @Test
-  void discountIsRoundedToTheCent(BpmClient client) {
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":{\"discountPercent\":2.5,\"discountReason\":\"Odd\"}}"));
+  void discountsAreRoundedToTheCent(BpmClient client) {
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("""
+        {"invoice_discount": {"discountPercent": 2.5, "discountReason": "Odd",
+           "specialDiscountPercent": 0.35, "specialDiscountReason": "Odder"}}"""));
     Invoice sample = InvoiceSamples.standard();
     sample.getLines().get(0).setQuantity(1);
     sample.getLines().get(0).setUnitPrice(new java.math.BigDecimal("0.30"));
@@ -40,12 +42,26 @@ class TestInvoicePricing {
 
     assertThat(invoice.getOrderAmount()).isEqualByComparingTo("4400.30");
     assertThat(invoice.getDiscountAmount()).as("110.0075, half up").isEqualByComparingTo("110.01");
-    assertThat(invoice.getTotal()).isEqualByComparingTo("4290.29");
+    assertThat(invoice.getSpecialDiscountAmount()).as("15.40105").isEqualByComparingTo("15.40");
+    assertThat(invoice.getTotal()).isEqualByComparingTo("4274.89");
+    assertThat(MockDmnEngine.calls("evaluate").get(0).input().get("invoice").get("lines").get(1).get("category").asString())
+        .as("the whole invoice is the one input, its lines a list of structures").isEqualTo("Accessories");
+  }
+
+  @Test
+  void noSpecialDiscount_countsAsZero(BpmClient client) {
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results(
+        "{\"invoice_discount\":{\"discountPercent\":2,\"discountReason\":\"Silver\"}}"));
+
+    Invoice invoice = price(client, InvoiceSamples.standard());
+
+    assertThat(invoice.getSpecialDiscountAmount()).isEqualByComparingTo("0");
+    assertThat(invoice.getTotal()).isEqualByComparingTo("9016.00");
   }
 
   @Test
   void ruleEngineError_isAnswered_notThrown(BpmClient client) {
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.failed("discount", "no rule matched"));
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.failed("invoice_discount", "no rule matched"));
 
     var result = execute(client, InvoiceSamples.standard()).subResult();
 

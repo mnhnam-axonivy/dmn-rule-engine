@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.axonivy.com/14.0/project/data-class.json",
   "simpleName": "Invoice",
   "namespace": "com.axonivy.utils.rule.engine.demo",
-  "comment": "An invoice with its lines. The Business Rule Task maps customerTier and orderAmount to the inputs of the decision, and its results to discountPercent and discountReason.",
+  "comment": "An invoice with its lines: the one input of the rules of invoice-discount. The Business Rule Task maps the columns of their result, an InvoiceDiscount, to the discount fields.",
   "fields": [
     {
       "name": "number"
@@ -17,7 +17,8 @@
     },
     {
       "name": "lines",
-      "type": "List<com.axonivy.utils.rule.engine.demo.InvoiceLine>"
+      "type": "List<com.axonivy.utils.rule.engine.demo.InvoiceLine>",
+      "comment": "The rules count them by category."
     },
     {
       "name": "orderAmount",
@@ -38,9 +39,22 @@
       "type": "java.math.BigDecimal"
     },
     {
+      "name": "specialDiscountPercent",
+      "type": "java.math.BigDecimal",
+      "comment": "Decided by the rules from the lines, on top of the discount"
+    },
+    {
+      "name": "specialDiscountReason",
+      "comment": "Decided by the rules: which rule gave the special discount"
+    },
+    {
+      "name": "specialDiscountAmount",
+      "type": "java.math.BigDecimal"
+    },
+    {
       "name": "total",
       "type": "java.math.BigDecimal",
-      "comment": "The order amount less the discount"
+      "comment": "The order amount less both discounts"
     }
   ]
 }
