@@ -3,5 +3,7 @@
   "A DMN rule with this name already exists: {0}": "A DMN rule with this name already exists: {0}",
   "New DMN Rule": "New DMN Rule",
   "Select one of the available projects": "Select one of the available projects",
-  "Enter a rule name, e.g. member-discount": "Enter a rule name, e.g. member-discount"
+  "Enter a rule name, e.g. member-discount": "Enter a rule name, e.g. member-discount",
+  "DMN Rule {0}": "DMN Rule {0}",
+  "{0} has no field that can be a column of a decision table.": "{0} has no field that can be a column of a decision table."
 }

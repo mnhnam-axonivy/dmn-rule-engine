@@ -6,7 +6,9 @@ It requires the Axon Ivy Designer extension (`axonivy.vscode-designer-14`) and a
 
 ## New DMN Rule
 
-**Axon Ivy > New > New DMN Rule** in the menu of a file of a project, or **Axon Ivy: New DMN Rule** in the command palette, asks for the project and a name, writes `dmn/<name>.dmn` with a default table and opens it. The name follows the rule of the Designer for artifact ids, e.g. `member-discount`.
+**Axon Ivy > New > New DMN Rule** in the menu of a file of a project, or **Axon Ivy: New DMN Rule** in the command palette, asks for the project and a name, writes `dmn/<name>.dmn` with a default table and opens a page to choose a data class as input and one as output. **Create decision table** writes the table from their fields; **Skip** keeps the default one. The rule file opens when the page closes. The name follows the rule of the Designer for artifact ids, e.g. `member-discount`.
+
+The page is a React webview in `webview`, built into `extension/dist/webview`. The extension reads the data classes and tells the page which fields become columns, so the page needs no engine.
 
 ## The data classes
 

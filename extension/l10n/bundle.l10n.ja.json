@@ -3,5 +3,7 @@
   "A DMN rule with this name already exists: {0}": "この名前の DMN ルールは既に存在します: {0}",
   "New DMN Rule": "新しい DMN ルール",
   "Select one of the available projects": "利用可能なプロジェクトを選択",
-  "Enter a rule name, e.g. member-discount": "ルール名を入力してください (例: member-discount)"
+  "Enter a rule name, e.g. member-discount": "ルール名を入力してください (例: member-discount)",
+  "DMN Rule {0}": "DMN ルール {0}",
+  "{0} has no field that can be a column of a decision table.": "{0} には、デシジョンテーブルの列にできるフィールドがありません。"
 }
