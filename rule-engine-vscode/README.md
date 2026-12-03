@@ -1,14 +1,13 @@
 # DMN Rule Engine for VS Code
 
-A VS Code extension for DMN rules in Axon Ivy projects, next to the Axon Ivy Designer: **New > DMN Rule** creates a decision table whose inputs and outputs come from the data classes of the project.
+A VS Code extension for DMN rules in Axon Ivy projects, next to the Axon Ivy Designer: **New DMN Rule** creates a decision table whose inputs and outputs come from the data classes of the project. What it does for its users is in [extension/README.md](extension/README.md), its page in the `.vsix`.
 
-It requires the Axon Ivy Designer extension (`axonivy.vscode-designer-14`) and adds to its menus.
+| Folder                   | Content                                                                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extension`              | The extension: New DMN Rule, the data classes of a project, the DMN file                                                                                                                                 |
+| `webviews/dmn-rule-page` | The page to choose the data classes, a React webview built into `extension/dist/webviews/dmn-rule-page`. The extension finds the files of its `index.html` by the `build.manifest.json` that vite writes |
 
-## New DMN Rule
-
-**Axon Ivy > New > New DMN Rule** in the menu of a file of a project, or **Axon Ivy: New DMN Rule** in the command palette, asks for the project and a name, writes `dmn/<name>.dmn` with a default table and opens a page to choose a data class as input and one as output. **Create decision table** writes the table from their fields; **Skip** keeps the default one. The rule file opens when the page closes. The name follows the rule of the Designer for artifact ids, e.g. `member-discount`.
-
-The page is a React webview in `webview`, built into `extension/dist/webview`. The extension reads the data classes and tells the page which fields become columns, so the page needs no engine.
+The extension reads the data classes and tells the page which fields become columns, so the page needs no engine.
 
 ## The data classes
 
@@ -24,15 +23,17 @@ The page is a React webview in `webview`, built into `extension/dist/webview`. T
 
 ## Development
 
-Node.js 24 and pnpm, in this folder: the extension and its page are a pnpm workspace of their own, beside the Ivy projects of the repository.
+The Node.js of `.nvmrc` and pnpm, in this folder: the extension and its page are a pnpm workspace of their own, beside the Ivy projects of the repository. The layout, the scripts and the settings follow [vscode-designer](https://github.com/axonivy/vscode-designer).
 
-| Command            | What it does                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| `pnpm install`     | Installs the dependencies; `@axonivy` packages come from `npmjs-registry.ivyteam.ch` |
-| `pnpm run build`   | Builds the extension into `extension/dist`                                           |
-| `pnpm run check`   | Type check, lint, format check, tests and the check of the texts                     |
-| `pnpm run package` | Builds for production and packages `extension/dmn-rule-engine-<version>.vsix`        |
+| Command            | What it does                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`     | Installs the dependencies; `@axonivy` packages come from `npmjs-registry.ivyteam.ch`                                                                    |
+| `pnpm run build`   | Builds the extension and its page into `extension/dist`                                                                                                 |
+| `pnpm run test`    | Runs the tests of the extension and runs them again on every change                                                                                     |
+| `pnpm run check`   | Type check, lint, format check, tests and the check of the texts, as the CI: lint into `eslint.xml`, tests into `extension/report.xml` when `CI` is set |
+| `pnpm run i18n`    | Adds the missing keys to the translations and fills them                                                                                                |
+| `pnpm run package` | Builds for production and packages `extension/dmn-rule-engine-<version>.vsix`                                                                           |
 
-**Run Extension** in VS Code (F5), with the root of the repository open, starts a window with this extension and the installed Designer.
+**Run Extension** in VS Code (F5), with the root of the repository open, builds the page, watches the extension and starts a window with this extension and the installed Designer.
 
-`extension/test/fixtures` holds files of the generator that `RuleEngineJitTest` of `rule-engine-test` runs in the DMN engine of the connector. `dmn-generator.test.ts` writes them when they are missing and fails when the generator writes something else: delete them, or run `pnpm exec vitest run -u` in `extension`, to write them again.
+`extension/src/dmn/fixtures` holds files of the generator that `RuleEngineJitTest` of `rule-engine-test` runs in the DMN engine of the connector. `dmn-generator.test.ts` writes them when they are missing and fails when the generator writes something else: delete them, or run `pnpm exec vitest run -u` in `extension`, to write them again.

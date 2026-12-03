@@ -14,6 +14,10 @@ on:
       - 'rule-engine-test/dataclass/**'
       - '.github/workflows/vscode.yml'
 
+permissions:
+  contents: read
+  checks: write
+
 defaults:
   run:
     working-directory: rule-engine-vscode
@@ -22,17 +26,28 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: rule-engine-vscode/.nvmrc
       - name: Check and package
         run: |
           corepack enable
           pnpm install
           pnpm run check
           pnpm run package
-      - uses: actions/upload-artifact@v4
+      # lint:ci writes the problems into eslint.xml only
+      - name: Show lint problems
+        if: failure()
+        run: pnpm run lint
+      - name: Publish test results
+        if: always()
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          check_name: Extension tests
+          comment_mode: off
+          files: rule-engine-vscode/extension/report.xml
+      - uses: actions/upload-artifact@v7
         with:
           name: extension
           retention-days: 5

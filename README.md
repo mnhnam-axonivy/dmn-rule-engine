@@ -61,7 +61,7 @@ Designer serves it too. To upgrade, put the file of the new release (`npm pack
 | `pnpm run check` in `rule-engine-vscode` | The VS Code extension, with Node.js 24 and pnpm: type check, lint, format check, tests and the check of the texts. `pnpm run package` builds its `.vsix`. |
 
 `RuleEngineJitTest` and `TestBusinessRuleTask` read the files of the generator of the extension from
-`rule-engine-vscode/extension/test/fixtures`; its test `dmn-generator.test.ts` writes them, `generated-rule.dmn` from
+`rule-engine-vscode/extension/src/dmn/fixtures`; its test `dmn-generator.test.ts` writes them, `generated-rule.dmn` from
 the data classes `TestData` and `Recommendation` of `rule-engine-test`. After a change of the generator or of these
 data classes, run its tests, then `mvn verify`.
 

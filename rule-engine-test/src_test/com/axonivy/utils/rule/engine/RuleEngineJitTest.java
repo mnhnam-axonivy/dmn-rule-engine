@@ -118,7 +118,7 @@ class RuleEngineJitTest {
    */
   private static String newDmnRuleFile(String name) throws IOException {
     return Files.readString(Project.current().directory().getParent()
-        .resolve("rule-engine-vscode/extension/test/fixtures").resolve(name));
+        .resolve("rule-engine-vscode/extension/src/dmn/fixtures").resolve(name));
   }
 
   /**

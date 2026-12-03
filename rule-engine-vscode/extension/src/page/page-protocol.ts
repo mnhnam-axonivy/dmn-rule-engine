@@ -1,6 +1,6 @@
 import type { NotificationType, RequestType } from 'vscode-messenger-common';
 
-// keep in sync with webview/src/protocol.ts
+// keep in sync with webviews/dmn-rule-page/src/protocol.ts
 
 /** A field with its type without packages; used when it can be a column of the decision table. */
 export type PageField = { name: string; type: string; used: boolean };

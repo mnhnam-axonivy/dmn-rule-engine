@@ -94,7 +94,7 @@ public final class TestStore {
   public static String generatedRule() {
     try {
       return Files.readString(Project.current().directory().getParent()
-          .resolve("rule-engine-vscode/extension/test/fixtures/generated-rule.dmn"));
+          .resolve("rule-engine-vscode/extension/src/dmn/fixtures/generated-rule.dmn"));
     } catch (IOException ex) {
       throw new UncheckedIOException(ex);
     }

@@ -4,14 +4,14 @@ import { projectDataClasses } from '../data-classes/project-data-classes';
 import { ivyProjects } from '../ivy-projects';
 import { pageDataClasses, ruleDmn } from './page-data';
 import { ApplyRequest, PageDataRequest, SkipNotification } from './page-protocol';
-import { webviewHtml } from './webview-html';
+import { createWebViewContent, webviewRoot } from './webview-helper';
 
 /** A new rule file of a project, by the name of its model. */
 export type RuleFile = { uri: Uri; model: string; project: string };
 
 /** The page to choose the input and the output data class of a new rule. The rule file opens when the page closes. */
 export const openDmnRulePage = (context: ExtensionContext, messenger: Messenger, rule: RuleFile) => {
-  const root = Uri.joinPath(context.extensionUri, 'dist', 'webview');
+  const root = webviewRoot(context, 'dmn-rule-page');
   const panel = window.createWebviewPanel('dmnRuleEngine.dmnRulePage', l10n.t('DMN Rule {0}', rule.model), ViewColumn.Active, {
     enableScripts: true,
     retainContextWhenHidden: true,
@@ -41,5 +41,5 @@ export const openDmnRulePage = (context: ExtensionContext, messenger: Messenger,
     handlers.forEach(handler => handler.dispose());
     commands.executeCommand('vscode.open', rule.uri);
   });
-  panel.webview.html = webviewHtml(panel.webview, root);
+  panel.webview.html = createWebViewContent(context, panel.webview, 'dmn-rule-page');
 };

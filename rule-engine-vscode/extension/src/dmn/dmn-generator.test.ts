@@ -133,8 +133,8 @@ test('the files that RuleEngineJitTest of rule-engine-test runs in the DMN engin
     dataClasses
   );
   expect(generated.withoutFields).toBeUndefined();
-  await expect(generated.dmn).toMatchFileSnapshot('../../test/fixtures/generated-rule.dmn');
-  await expect(generateTemplate('template-rule')).toMatchFileSnapshot('../../test/fixtures/template-rule.dmn');
+  await expect(generated.dmn).toMatchFileSnapshot('./fixtures/generated-rule.dmn');
+  await expect(generateTemplate('template-rule')).toMatchFileSnapshot('./fixtures/template-rule.dmn');
 });
 
 test('the file is well-formed, every reference points to an element of it, every type is defined once', () => {

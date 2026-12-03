@@ -8,6 +8,33 @@
       "options": { "cwd": "${workspaceFolder}/rule-engine-vscode" },
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
+    },
+    {
+      "label": "build webview",
+      "type": "shell",
+      "command": "pnpm run --filter @axonivy/vscode-webview-dmn-rule-page build",
+      "options": { "cwd": "${workspaceFolder}/rule-engine-vscode" },
+      "problemMatcher": []
+    },
+    {
+      "label": "watch extension",
+      "type": "shell",
+      "command": "pnpm run --filter dmn-rule-engine watch",
+      "options": { "cwd": "${workspaceFolder}/rule-engine-vscode" },
+      "dependsOn": "build webview",
+      "isBackground": true,
+      "problemMatcher": {
+        "base": "$tsc-watch",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": {
+            "regexp": "\\[watch\\] build started"
+          },
+          "endsPattern": {
+            "regexp": "\\[watch\\] build finished"
+          }
+        }
+      }
     }
   ]
 }

@@ -1,5 +1,6 @@
 {
-  "name": "@axonivy/dmn-rule-engine-webview",
+  "name": "@axonivy/vscode-webview-dmn-rule-page",
+  "version": "14.0.1",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -22,10 +23,10 @@
     "vite": "8.3.8"
   },
   "scripts": {
-    "build": "vite build --mode development",
-    "build:production": "vite build",
-    "clean": "rimraf ../extension/dist/webview",
+    "build": "vite build --mode development --emptyOutDir",
+    "build:production": "vite build --emptyOutDir",
+    "clean": "rimraf ../../extension/dist/webviews/dmn-rule-page",
     "type": "tsc --noEmit",
-    "watch": "vite build --mode development --watch"
+    "watch": "vite build --mode development --watch --emptyOutDir"
   }
 }

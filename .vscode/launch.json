@@ -9,7 +9,7 @@
       "args": ["--extensionDevelopmentPath=${workspaceFolder}/rule-engine-vscode/extension"],
       "outFiles": ["${workspaceFolder}/rule-engine-vscode/extension/dist/extension.js"],
       "sourceMaps": true,
-      "preLaunchTask": "build"
+      "preLaunchTask": "watch extension"
     }
   ]
 }
