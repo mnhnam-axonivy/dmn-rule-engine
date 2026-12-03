@@ -1,8 +1,0 @@
-src/
-node_modules/
-lib/
-**/*.map
-esbuild.mts
-vitest.config.ts
-tsconfig.json
-*.tsbuildinfo
