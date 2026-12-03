@@ -55,18 +55,22 @@ public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, Progr
   }
 
   /**
-   * On project start, e.g. after a deployment: the .dmn files of the project are stored as versions.
-   * If they cannot be stored now, they are stored with the first evaluation.
+   * On project start, e.g. after a deployment: with a JIT executor, the .dmn files of the project are stored as
+   * versions. If they cannot be stored now, they are stored with the first evaluation. A decision service holds its
+   * models: nothing is stored.
    */
   @Override
   public void start() {
     try {
       Project project = Project.current();
-      var config = RuleEngineConfig.fromVariables();
-      if (project == null || !config.autoDeploy()) {
+      if (project == null) {
         return;
       }
-      ModelDeployer.deployAll(project, RuleEngine.client(config), VersionStore.current());
+      var client = RuleEngine.client(RuleEngineConfig.fromVariables());
+      if (!client.editable()) {
+        return;
+      }
+      ModelDeployer.deployAll(project, client, VersionStore.current());
     } catch (RuntimeException ex) {
       Ivy.log().debug(Logs.REGISTERED_LATER.formatted(ex.getMessage()));
     }

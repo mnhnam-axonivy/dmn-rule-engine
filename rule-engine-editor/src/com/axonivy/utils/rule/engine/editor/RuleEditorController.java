@@ -35,6 +35,7 @@ public class RuleEditorController implements Serializable {
   private String dmn;
   private String description;
   private boolean saved;
+  private boolean editable = true;
   private final List<Notice> notices = new ArrayList<>();
 
   private RuleEditorController(String model) {
@@ -60,7 +61,17 @@ public class RuleEditorController implements Serializable {
     editor.dmn = (String) content.get("dmn");
     editor.project = (String) content.get("project");
     editor.at(content.get("version") instanceof Number number ? number.intValue() : null);
+    editor.readOnlyIfTheEngineHoldsTheModels();
     return editor;
+  }
+
+  /** A decision service holds its models: the dialog shows the model, but cannot check or save it. */
+  private void readOnlyIfTheEngineHoldsTheModels() {
+    if (RuleManagement.info().result() instanceof Map<?, ?> info && Boolean.FALSE.equals(info.get("editable"))) {
+      editable = false;
+      Object engine = info.get("engineDescription");
+      notice("info", cms("Messages/ReadOnly", engine == null ? "the DMN engine" : engine));
+    }
   }
 
   /** Lets the DMN engine check the DMN, without storing it. */
@@ -184,6 +195,11 @@ public class RuleEditorController implements Serializable {
   }
 
   /** @return true if there is a DMN to edit */
+  /** @return whether the rules can be checked and saved: not with a decision service, which holds its models */
+  public boolean isEditable() {
+    return editable;
+  }
+
   public boolean isOpened() {
     return dmn != null;
   }

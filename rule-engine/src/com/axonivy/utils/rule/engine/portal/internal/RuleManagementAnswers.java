@@ -14,6 +14,7 @@ import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.DmnFile;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
 import com.axonivy.utils.rule.engine.portal.RuleManagementAnswer;
 import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
@@ -35,6 +36,8 @@ public final class RuleManagementAnswers {
       return new RuleManagementAnswer(call.get(), null);
     } catch (RuleEngineTimeoutException ex) {
       return failure(RuleManagement.TIMEOUT, ex.getMessage(), List.of());
+    } catch (RuleEngineUnreachableException ex) {
+      return failure(RuleManagement.UNREACHABLE, ex.getMessage(), List.of());
     } catch (RuleEngineApiException ex) {
       return failure(ex.code(), ex.getMessage(), ex.details().stream().map(RuleManagementAnswers::text).toList());
     } catch (IllegalStateException ex) {

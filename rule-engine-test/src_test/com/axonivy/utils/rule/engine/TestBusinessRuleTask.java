@@ -44,7 +44,6 @@ class TestBusinessRuleTask {
   public void setup(AppFixture fixture) {
     MockDmnEngine.reset();
     TestStore.clear();
-    fixture.var(Var.AUTO_DEPLOY, "true");
     fixture.var(Var.TIMEOUT_SECONDS, "10");
   }
 
@@ -554,19 +553,6 @@ class TestBusinessRuleTask {
         .isEqualTo(VersionStore.current().content("discount", 2));
     assertThat(evaluation.input().propertyNames()).containsExactlyInAnyOrder("purchaseAmount", "type", "country");
     assertThat(VersionStore.current().version("discount", 1).status()).isEqualTo(VersionStatus.RETIRED);
-  }
-
-  @Test
-  void autoDeployOff_evaluatesTheStoredVersion(BpmClient client, AppFixture fixture) {
-    fixture.var(Var.AUTO_DEPLOY, "false");
-    TestStore.store("discount", "discount:number", "purchaseAmount:number");
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":15}"));
-
-    TestData result = run(client, "demoDiscount", sampleData());
-
-    assertThat(result.getErrorMessage()).isNull();
-    assertThat(MockDmnEngine.calls("validate")).as("the file of the project is not stored").isEmpty();
-    assertThat(MockDmnEngine.calls("evaluate").get(0).input().propertyNames()).containsExactly("purchaseAmount");
   }
 
   static TestData run(BpmClient client, String signature, TestData data) {

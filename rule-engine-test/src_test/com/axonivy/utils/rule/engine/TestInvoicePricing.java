@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.demo.Invoice;
 import com.axonivy.utils.rule.engine.demo.InvoiceSamples;
 import com.axonivy.utils.rule.engine.program.internal.RuleErrors;
@@ -18,7 +17,6 @@ import ch.ivyteam.ivy.bpm.engine.client.ExecutionResult;
 import ch.ivyteam.ivy.bpm.engine.client.element.BpmElement;
 import ch.ivyteam.ivy.bpm.engine.client.element.BpmProcess;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
-import ch.ivyteam.ivy.environment.AppFixture;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -32,10 +30,9 @@ class TestInvoicePricing {
   static final BpmElement PRICE = BpmProcess.name("InvoicePricing").elementName("price(Invoice)");
 
   @BeforeEach
-  public void setup(AppFixture fixture) {
+  public void setup() {
     MockDmnEngine.reset();
     TestStore.clear();
-    fixture.var(Var.AUTO_DEPLOY, "true");
   }
 
   @Test

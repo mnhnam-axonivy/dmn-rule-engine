@@ -1,7 +1,9 @@
-package com.axonivy.utils.rule.engine.engine.internal;
+package com.axonivy.utils.rule.engine.jit;
 
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -18,15 +20,19 @@ import org.kie.dmn.validation.DMNValidator.Validation;
 import org.kie.dmn.validation.DMNValidatorFactory;
 import org.kie.internal.io.ResourceFactory;
 
+import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
 import com.axonivy.utils.rule.engine.engine.DmnEngine;
 import com.axonivy.utils.rule.engine.engine.DmnResult;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 
 /**
- * The DMN engine of the Kogito JIT executor (Apache KIE) in this JVM. Like the executor, it compiles the DMN file of
- * each call in memory and evaluates all its decisions, and it checks a file as its <code>/jitdmn/validate</code>
- * does.
+ * The DMN engine of the Kogito JIT executor (Apache KIE) in this JVM. Like the executor, it evaluates all decisions of
+ * the DMN file each call carries, and it checks a file as its <code>/jitdmn/validate</code> does. Unlike the
+ * executor, it keeps the files it compiled, by their content: a version is compiled once, not with every call.
+ *
+ * <p>The connector finds it in the application by the callable sub process <code>RuleEngineJit/ruleEngineJit()</code>
+ * of this project, which answers {@link #instance()}.</p>
  */
 public final class JitDmnEngine implements DmnEngine {
 
@@ -34,11 +40,33 @@ public final class JitDmnEngine implements DmnEngine {
     String UNREADABLE_MODEL = "The DMN engine cannot read the model: %s";
   }
 
+  /** How many compiled files are kept: the versions that are evaluated, the oldest unused one goes first. */
+  private static final int COMPILED_FILES = 64;
+
+  private static final JitDmnEngine INSTANCE = new JitDmnEngine();
+
   private record Compiled(DMNRuntime runtime, DMNModel model) {}
 
   /** Created on first use, inside {@link #inEngine(Supplier)}. */
   private static final class Validator {
     static final DMNValidator INSTANCE = DMNValidatorFactory.newValidator(List.of(new ExtendedDMNProfile()));
+  }
+
+  /** The compiled files by the fingerprint of their content; access in order, so the least used one is removed. */
+  private final Map<String, Compiled> compiled = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    protected boolean removeEldestEntry(Map.Entry<String, Compiled> eldest) {
+      return size() > COMPILED_FILES;
+    }
+  });
+
+  private JitDmnEngine() {}
+
+  /** @return the engine of this project, with the files it compiled */
+  public static JitDmnEngine instance() {
+    return INSTANCE;
   }
 
   @Override
@@ -51,11 +79,23 @@ public final class JitDmnEngine implements DmnEngine {
   @Override
   public DmnResult evaluate(String dmn, Map<String, Object> input) {
     return inEngine(() -> {
-      Compiled compiled = compile(dmn);
-      var context = new DynamicDMNContextBuilder(compiled.runtime().newContext(), compiled.model())
+      Compiled model = compiled(dmn);
+      var context = new DynamicDMNContextBuilder(model.runtime().newContext(), model.model())
           .populateContextWith(input);
-      return DmnResults.of(compiled.runtime().evaluateAll(compiled.model(), context));
+      return DmnResults.of(model.runtime().evaluateAll(model.model(), context));
     });
+  }
+
+  /** A file that cannot be compiled is not kept: its next call fails the same way. */
+  private Compiled compiled(String dmn) {
+    String fingerprint = DmnHash.of(dmn == null ? "" : dmn);
+    Compiled known = compiled.get(fingerprint);
+    if (known != null) {
+      return known;
+    }
+    Compiled fresh = compile(dmn);
+    compiled.put(fingerprint, fresh);
+    return fresh;
   }
 
   private static Compiled compile(String dmn) {

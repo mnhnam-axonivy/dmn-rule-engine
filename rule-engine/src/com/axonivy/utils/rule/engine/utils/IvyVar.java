@@ -25,4 +25,9 @@ public final class IvyVar {
   public static double decimal(String name, double defaultValue) {
     return NumberUtils.toDouble(StringUtils.trimToEmpty(Ivy.var().get(name)), defaultValue);
   }
+
+  /** @return the value without blanks around it; null if it is not set or blank */
+  public static String text(String name) {
+    return StringUtils.trimToNull(Ivy.var().get(name));
+  }
 }

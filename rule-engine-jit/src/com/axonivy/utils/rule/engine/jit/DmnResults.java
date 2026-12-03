@@ -1,4 +1,4 @@
-package com.axonivy.utils.rule.engine.engine.internal;
+package com.axonivy.utils.rule.engine.jit;
 
 import org.kie.dmn.api.core.DMNDecisionResult;
 import org.kie.dmn.api.core.DMNResult;

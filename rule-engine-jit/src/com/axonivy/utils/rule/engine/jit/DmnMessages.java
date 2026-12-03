@@ -1,4 +1,4 @@
-package com.axonivy.utils.rule.engine.engine.internal;
+package com.axonivy.utils.rule.engine.jit;
 
 import java.util.List;
 

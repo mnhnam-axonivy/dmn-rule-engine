@@ -19,6 +19,7 @@ import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.DmnFile;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.portal.internal.RuleManagementAnswers;
 import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
@@ -44,13 +45,18 @@ import ch.ivyteam.ivy.environment.Ivy;
  * editorLink.</p>
  *
  * <p>Every call answers with a <code>result</code> and an <code>error</code>. On success the error is null.
- * Otherwise it is a map with <code>code</code> (TIMEOUT, an error code such as
- * INVALID_MODEL, UNSUPPORTED_TYPE, MODEL_NOT_FOUND, INVALID_STATE or FIELDS_CHANGED, or FAILED), <code>message</code>
+ * Otherwise it is a map with <code>code</code> (TIMEOUT, UNREACHABLE, an error code such as INVALID_MODEL,
+ * UNSUPPORTED_TYPE, MODEL_NOT_FOUND, INVALID_STATE, FIELDS_CHANGED or NOT_EDITABLE, or FAILED), <code>message</code>
  * and <code>details</code> (the findings of the DMN engine, the types that are not supported, or the changed fields,
  * as text).</p>
  *
- * <p>The inputs and results of a model are texts, numbers and truth values: a model with another type, e.g. a date or
- * a list, is not valid, is not stored and does not go live. See {@link UnsupportedTypes}.</p>
+ * <p>The inputs and results of a model are texts, numbers, truth values, dates and times, structures and lists: a
+ * model with another type, e.g. a duration, is not valid, is not stored and does not go live. See
+ * {@link UnsupportedTypes}.</p>
+ *
+ * <p>With a decision service as DMN engine, which holds its models, the rules cannot be changed at runtime:
+ * {@link #info()} says <code>editable: false</code>, the models are the .dmn files of the projects, and the calls that
+ * check, save, activate, retire or roll back answer the error NOT_EDITABLE.</p>
  *
  * <p>A rule owner changes the rules of a model: its conditions and their results. A version that also changes its
  * fields, the decisions with the inputs they need and the results they give, does not go live: the processes map the
@@ -64,6 +70,8 @@ public final class RuleManagement {
   public static final String EDITOR_START = "editRule(String,Number)";
 
   public static final String TIMEOUT = "TIMEOUT";
+  /** No DMN engine answers, see {@link com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException}. */
+  public static final String UNREACHABLE = "UNREACHABLE";
   public static final String FAILED = "FAILED";
 
   private interface Errors {
@@ -76,6 +84,14 @@ public final class RuleManagement {
     String THE_MODEL = "The model";
   }
 
+  private interface Info {
+    String EDITOR_LINK = "editorLink";
+    String ENGINE = "engine";
+    String ENGINE_DESCRIPTION = "engineDescription";
+    String EDITABLE = "editable";
+    String ENGINE_ERROR = "engineError";
+  }
+
   private interface Logs {
     String NO_EDITOR_LINK = "Rule management: no link to the DMN editor";
     String UNLISTABLE_FILES = "Rule management: cannot list the .dmn files of the projects";
@@ -85,11 +101,24 @@ public final class RuleManagement {
 
   /**
    * @return editorLink: the link of the DMN editor dialog, to which the parameters model and version (optional) are
-   *         added; null if the project rule-engine-editor is not deployed
+   *         added; null if the project rule-engine-editor is not deployed. engine: INTERNAL_JIT, EXTERNAL_JIT or
+   *         EXTERNAL_RUNTIME, see {@link com.axonivy.utils.rule.engine.engine.EngineKind}, and engineDescription, e.g. "the JIT executor at
+   *         http://localhost:8090". editable: whether the rules can be changed at runtime. If no DMN engine answers,
+   *         engine is null, editable false and engineError says why.
    */
   public static RuleManagementAnswer info() {
     var info = new LinkedHashMap<String, Object>();
-    info.put("editorLink", editorLink());
+    info.put(Info.EDITOR_LINK, editorLink());
+    try {
+      var client = RuleEngine.client();
+      info.put(Info.ENGINE, client.kind().name());
+      info.put(Info.ENGINE_DESCRIPTION, client.description());
+      info.put(Info.EDITABLE, client.editable());
+    } catch (RuleEngineException ex) {
+      info.put(Info.ENGINE, null);
+      info.put(Info.EDITABLE, false);
+      info.put(Info.ENGINE_ERROR, ex.getMessage());
+    }
     return new RuleManagementAnswer(info, null);
   }
 
@@ -104,7 +133,9 @@ public final class RuleManagement {
     return answer(() -> {
       var store = VersionStore.current();
       var models = new TreeMap<String, Map<String, Object>>(String.CASE_INSENSITIVE_ORDER);
-      for (String name : store.models()) {
+      // a decision service holds the models of the files: versions stored before are not evaluated
+      var stored = RuleEngine.client().editable() ? store.models() : List.<String>of();
+      for (String name : stored) {
         var versions = store.versions(name);
         Integer activeVersion = active(versions).map(ModelVersion::version).orElse(null);
         var shown = activeOrNewest(versions);
@@ -161,7 +192,7 @@ public final class RuleManagement {
     return answer(() -> {
       var store = VersionStore.current();
       boolean versionGiven = version != null && version.intValue() > 0;
-      if (!versionGiven && !store.exists(model)) {
+      if (!versionGiven && (!store.exists(model) || !RuleEngine.client().editable())) {
         var file = projectFile(model).orElseThrow(() -> RuleEngineApiException.notFound(
             RuleEngineApiException.MODEL_NOT_FOUND, Errors.NO_MODEL.formatted(model)));
         return RuleManagementAnswers.content(model, null, ProjectDmnFiles.load(file).content(), file.project());
@@ -220,6 +251,7 @@ public final class RuleManagement {
    */
   public static RuleManagementAnswer activate(String model, Integer version, String author) {
     return answer(() -> {
+      RuleEngine.client().requireEditable();
       var store = VersionStore.current();
       int number = required(model, version);
       refuseToGoLive(store, store.version(model, number));
@@ -228,7 +260,10 @@ public final class RuleManagement {
   }
 
   public static RuleManagementAnswer retire(String model, Integer version) {
-    return answer(() -> RuleManagementAnswers.version(VersionStore.current().retire(model, required(model, version))));
+    return answer(() -> {
+      RuleEngine.client().requireEditable();
+      return RuleManagementAnswers.version(VersionStore.current().retire(model, required(model, version)));
+    });
   }
 
   /**
@@ -237,6 +272,7 @@ public final class RuleManagement {
    */
   public static RuleManagementAnswer rollback(String model, String author) {
     return answer(() -> {
+      RuleEngine.client().requireEditable();
       var store = VersionStore.current();
       active(store.versions(model))
           .map(ModelVersion::previousVersion)

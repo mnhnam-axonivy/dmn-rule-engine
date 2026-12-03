@@ -13,7 +13,6 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.demo.DiscountTable;
 import com.axonivy.utils.rule.engine.demo.Invoice;
 import com.axonivy.utils.rule.engine.demo.InvoiceSamples;
@@ -34,7 +33,6 @@ import com.axonivy.utils.rule.engine.version.entity.VersionStatus;
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.bpm.engine.client.BpmClient;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
-import ch.ivyteam.ivy.environment.AppFixture;
 import ch.ivyteam.ivy.scripting.objects.Date;
 
 /**
@@ -51,9 +49,8 @@ class RuleEngineJitTest {
       Pattern.compile("(?<=<outputEntry id=\"_discount_rule_6_out_1\">\\s{0,40}<text>)2(?=</text>)");
 
   @BeforeEach
-  public void setup(AppFixture fixture) {
+  public void setup() {
     RuleEngine.engine(null);
-    fixture.var(Var.AUTO_DEPLOY, "true");
     TestStore.clear();
     ProjectDmnFiles.refresh();
   }

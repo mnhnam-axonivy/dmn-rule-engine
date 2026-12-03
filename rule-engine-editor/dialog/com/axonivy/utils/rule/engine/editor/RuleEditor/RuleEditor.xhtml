@@ -20,6 +20,7 @@
       <h:outputScript library="js" name="rule-editor.js" />
 
       <h:form id="form" styleClass="rule-editor" pt:data-model="#{data.editor.model}"
+        pt:data-read-only="#{not data.editor.editable}"
         pt:data-text-leave="#{ivy.cms.co(cmsPath.concat('LeaveWithUnsavedChanges'))}"
         pt:data-text-not-loaded="#{ivy.cms.co(cmsPath.concat('Messages/EditorNotLoaded'))}"
         pt:data-text-cannot-open="#{ivy.cms.co(cmsPath.concat('Messages/EditorCannotOpen'))}">
@@ -30,15 +31,19 @@
           <span class="rule-editor-loading text-color-secondary">#{ivy.cms.co(cmsPath.concat('EditorLoading'))}</span>
           <span class="flex-grow-1" />
           <p:inputText id="description" value="#{data.editor.description}" styleClass="w-20rem max-w-full"
+            rendered="#{data.editor.editable}"
             placeholder="#{ivy.cms.co(cmsPath.concat('DescriptionPlaceholder'))}"
             pt:aria-label="#{ivy.cms.co(cmsPath.concat('DescriptionPlaceholder'))}" />
           <p:commandButton id="check" type="button" icon="ti ti-checks" styleClass="ui-button-outlined rule-editor-action"
+            rendered="#{data.editor.editable}"
             value="#{ivy.cms.co(cmsPath.concat('Check'))}" title="#{ivy.cms.co(cmsPath.concat('CheckHint'))}"
             onclick="RuleEditor.check()" />
           <p:commandButton id="save-draft" type="button" icon="ti ti-file-pencil" styleClass="ui-button-outlined rule-editor-action"
+            rendered="#{data.editor.editable}"
             value="#{ivy.cms.co(cmsPath.concat('SaveAsDraft'))}" title="#{ivy.cms.co(cmsPath.concat('SaveAsDraftHint'))}"
             onclick="RuleEditor.save(false)" />
           <p:commandButton id="save-activate" type="button" icon="ti ti-device-floppy" styleClass="rule-editor-action"
+            rendered="#{data.editor.editable}"
             value="#{ivy.cms.co(cmsPath.concat('SaveAndActivate'))}" title="#{ivy.cms.co(cmsPath.concat('SaveAndActivateHint'))}"
             onclick="RuleEditor.save(true)" />
           <p:commandButton id="close" type="button" icon="ti ti-x" styleClass="ui-button-flat"
@@ -54,9 +59,12 @@
 
         <!-- the model as DMN XML: filled when the dialog starts, and by rule-editor.js before a check or a save -->
         <h:inputTextarea id="dmn" value="#{data.editor.dmn}" styleClass="rule-editor-dmn" style="display:none" />
+        <!-- with a decision service, which holds its models, the rules are not checked or saved -->
         <p:remoteCommand name="ruleEditorCheck" actionListener="#{data.editor.check}" process="@this dmn"
+          rendered="#{data.editor.editable}"
           update="notices" oncomplete="RuleEditor.done()" />
         <p:remoteCommand name="ruleEditorSave" actionListener="#{data.editor.save(param['activate'] eq 'true')}"
+          rendered="#{data.editor.editable}"
           process="@this dmn description" update="notices state description"
           oncomplete="RuleEditor.done()" />
         <p:remoteCommand name="ruleEditorClose" actionListener="#{logic.close}" process="@this" />

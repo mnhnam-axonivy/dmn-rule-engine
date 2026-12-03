@@ -111,16 +111,31 @@ public class MockDmnEngine implements DmnEngine {
 
   @Override
   public List<Message> validate(String dmn) {
-    var call = new Call("validate", dmn, null);
-    CALLS.add(call);
-    return messages(MAPPER.readValue(validate.apply(call), new TypeReference<List<Finding>>() {}));
+    return messages(MAPPER.readValue(validateJson(dmn), new TypeReference<List<Finding>>() {}));
   }
 
   @Override
   public DmnResult evaluate(String dmn, Map<String, Object> input) {
-    var call = new Call("evaluate", dmn, MAPPER.readTree(MAPPER.writeValueAsString(input)));
+    return result(evaluateJson(dmn, MAPPER.readTree(MAPPER.writeValueAsString(input))));
+  }
+
+  /** The answer of a check, as the JIT executor gives it over HTTP; see {@link MockJitRunner}. */
+  public static String validateJson(String dmn) {
+    var call = new Call("validate", dmn, null);
     CALLS.add(call);
-    var result = MAPPER.readValue(evaluate.apply(call), Result.class);
+    return validate.apply(call);
+  }
+
+  /** The answer of an evaluation, as the JIT executor gives it over HTTP; see {@link MockJitRunner}. */
+  public static String evaluateJson(String dmn, JsonNode context) {
+    var call = new Call("evaluate", dmn, context);
+    CALLS.add(call);
+    return evaluate.apply(call);
+  }
+
+  /** @param json the result of an evaluation in the JSON of the DMN engines of Apache KIE */
+  public static DmnResult result(String json) {
+    var result = MAPPER.readValue(json, Result.class);
     var decisions = listOf(result.decisionResults()).stream()
         .map(decision -> new DmnResult.Decision(decision.decisionName(), decision.result(),
             decision.evaluationStatus(), messages(decision.messages())))

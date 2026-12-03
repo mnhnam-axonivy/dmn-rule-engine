@@ -36,7 +36,7 @@ class TestRuleEngineClient {
   }
 
   private static RuleEngineClient client(Duration timeout) {
-    return RuleEngine.client(new RuleEngineConfig(timeout, true));
+    return RuleEngine.client(new RuleEngineConfig(timeout, null));
   }
 
   @Test

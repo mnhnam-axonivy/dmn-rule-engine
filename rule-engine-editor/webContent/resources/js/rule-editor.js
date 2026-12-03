@@ -43,7 +43,8 @@ var RuleEditor = (function () {
       container: container,
       initialContent: Promise.resolve(source.value),
       initialFileNormalizedPosixPathRelativeToTheWorkspaceRoot: (root().getAttribute('data-model') || 'model') + '.dmn',
-      readOnly: false,
+      // a decision service holds its models: the dialog shows the model without changing it
+      readOnly: root().getAttribute('data-read-only') === 'true',
       onError: function () {
         problem(text('cannot-open'));
       }

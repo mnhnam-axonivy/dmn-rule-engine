@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
 import com.axonivy.utils.rule.engine.dmn.internal.ProjectRoot;
 
+import ch.ivyteam.ivy.application.app.Application;
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.Ivy;
 
@@ -92,6 +93,33 @@ public final class ProjectDmnFiles {
 
   public static Optional<DmnFile> find(Project project, String model) {
     return list(project).stream().filter(file -> file.model().equals(model)).findFirst();
+  }
+
+  /**
+   * @return the file of the model: of the current project and the projects it requires, else of any project of the
+   *         application, e.g. for the Portal, which calls without a project of the rules
+   */
+  public static Optional<DmnFile> findInApplication(String model) {
+    Optional<DmnFile> own = find(currentProject(), model);
+    if (own.isPresent()) {
+      return own;
+    }
+    try {
+      return Application.current().projects().all()
+          .flatMap(project -> filesOf(project).stream())
+          .filter(file -> file.model().equals(model))
+          .findFirst();
+    } catch (RuntimeException ex) {
+      return Optional.empty();
+    }
+  }
+
+  private static Project currentProject() {
+    try {
+      return Project.current();
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   /** Forgets cached listings, e.g. after a file was generated. */
