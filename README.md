@@ -4,6 +4,10 @@ A VS Code extension for DMN rules in Axon Ivy projects, next to the Axon Ivy Des
 
 It requires the Axon Ivy Designer extension (`axonivy.vscode-designer-14`) and adds to its menus.
 
+## New DMN Rule
+
+**Axon Ivy > New > New DMN Rule** in the menu of a file of a project, or **Axon Ivy: New DMN Rule** in the command palette, asks for the project and a name, writes `dmn/<name>.dmn` with a default table and opens it. The name follows the rule of the Designer for artifact ids, e.g. `member-discount`.
+
 ## The DMN file
 
 `extension/src/dmn` writes a DMN 1.5 file with one decision table, hit policy FIRST and a placeholder row:

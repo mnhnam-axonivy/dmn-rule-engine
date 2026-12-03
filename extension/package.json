@@ -10,6 +10,7 @@
   "engines": {
     "vscode": "^1.136.1"
   },
+  "l10n": "./l10n",
   "categories": [
     "Other"
   ],
@@ -20,7 +21,30 @@
     "axonivy.vscode-designer-14"
   ],
   "activationEvents": [],
-  "contributes": {},
+  "contributes": {
+    "commands": [
+      {
+        "command": "dmnRuleEngine.newDmnRule",
+        "title": "%command.newDmnRule%",
+        "category": "%category.axonIvy%"
+      }
+    ],
+    "menus": {
+      "explorer.ivy.new": [
+        {
+          "command": "dmnRuleEngine.newDmnRule",
+          "when": "ivy:hasIvyProjects",
+          "group": "3@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "dmnRuleEngine.newDmnRule",
+          "when": "ivy:hasIvyProjects"
+        }
+      ]
+    }
+  },
   "scripts": {
     "build": "node esbuild.mts",
     "build:production": "node esbuild.mts --production",
