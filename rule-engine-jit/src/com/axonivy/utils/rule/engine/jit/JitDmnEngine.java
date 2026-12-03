@@ -1,7 +1,9 @@
-package com.axonivy.utils.rule.engine.engine.internal;
+package com.axonivy.utils.rule.engine.jit;
 
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -18,15 +20,15 @@ import org.kie.dmn.validation.DMNValidator.Validation;
 import org.kie.dmn.validation.DMNValidatorFactory;
 import org.kie.internal.io.ResourceFactory;
 
+import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
 import com.axonivy.utils.rule.engine.engine.DmnEngine;
 import com.axonivy.utils.rule.engine.engine.DmnResult;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 
 /**
- * The DMN engine of the Kogito JIT executor (Apache KIE) in this JVM. Like the executor, it compiles the DMN file of
- * each call in memory and evaluates all its decisions, and it checks a file as its <code>/jitdmn/validate</code>
- * does.
+ * The KIE JIT executor in this JVM, handed to rule-engine by the callable sub process ruleEngineJit(). Unlike the JIT
+ * runner, it keeps the compiled files, by content.
  */
 public final class JitDmnEngine implements DmnEngine {
 
@@ -34,11 +36,31 @@ public final class JitDmnEngine implements DmnEngine {
     String UNREADABLE_MODEL = "The DMN engine cannot read the model: %s";
   }
 
+  private static final int COMPILED_FILES = 64;
+
+  private static final JitDmnEngine INSTANCE = new JitDmnEngine();
+
   private record Compiled(DMNRuntime runtime, DMNModel model) {}
 
-  /** Created on first use, inside {@link #inEngine(Supplier)}. */
+  /** Lazy, so that it is created inside {@link #inEngine(Supplier)}. */
   private static final class Validator {
     static final DMNValidator INSTANCE = DMNValidatorFactory.newValidator(List.of(new ExtendedDMNProfile()));
+  }
+
+  /** LRU by content hash. */
+  private final Map<String, Compiled> compiled = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    protected boolean removeEldestEntry(Map.Entry<String, Compiled> eldest) {
+      return size() > COMPILED_FILES;
+    }
+  });
+
+  private JitDmnEngine() {}
+
+  public static JitDmnEngine instance() {
+    return INSTANCE;
   }
 
   @Override
@@ -51,11 +73,22 @@ public final class JitDmnEngine implements DmnEngine {
   @Override
   public DmnResult evaluate(String dmn, Map<String, Object> input) {
     return inEngine(() -> {
-      Compiled compiled = compile(dmn);
-      var context = new DynamicDMNContextBuilder(compiled.runtime().newContext(), compiled.model())
+      Compiled model = compiled(dmn);
+      var context = new DynamicDMNContextBuilder(model.runtime().newContext(), model.model())
           .populateContextWith(input);
-      return DmnResults.of(compiled.runtime().evaluateAll(compiled.model(), context));
+      return DmnResults.of(model.runtime().evaluateAll(model.model(), context));
     });
+  }
+
+  private Compiled compiled(String dmn) {
+    String fingerprint = DmnHash.of(dmn == null ? "" : dmn);
+    Compiled known = compiled.get(fingerprint);
+    if (known != null) {
+      return known;
+    }
+    Compiled fresh = compile(dmn);
+    compiled.put(fingerprint, fresh);
+    return fresh;
   }
 
   private static Compiled compile(String dmn) {
@@ -76,10 +109,7 @@ public final class JitDmnEngine implements DmnEngine {
     }
   }
 
-  /**
-   * The DMN engine finds its services through the context class loader: the one of this project, which holds the
-   * jars of the engine.
-   */
+  /** KIE finds its services through the context class loader, which must hold its jars. */
   private static <T> T inEngine(Supplier<T> call) {
     var thread = Thread.currentThread();
     var previous = thread.getContextClassLoader();

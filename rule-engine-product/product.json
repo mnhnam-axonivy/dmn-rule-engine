@@ -39,6 +39,12 @@
             "artifactId": "rule-engine",
             "version": "${version}",
             "type": "iar"
+          },
+          {
+            "groupId": "com.axonivy.utils.ruleengine",
+            "artifactId": "rule-engine-jit",
+            "version": "${version}",
+            "type": "iar"
           }
         ],
         "repositories": [

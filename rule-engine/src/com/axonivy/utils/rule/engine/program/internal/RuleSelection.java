@@ -9,28 +9,25 @@ import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 
 import ch.ivyteam.ivy.environment.Ivy;
 
-/**
- * What a Business Rule Task evaluates: a decision of a model, or all decisions of the model.
- *
- * @param decision null for all decisions of the model
- */
+/** @param decision null for all decisions of the model */
 record RuleSelection(String model, String decision) {
 
   private interface Errors {
     String NOTHING_SELECTED = "No decision selected. Choose a decision of a .dmn file in the Business Rule Task '%s'.";
     String NEW_DMN_GONE = "The Business Rule Task '%s' asks for 'New DMN...', which is no longer offered. Create the "
         + ".dmn file with Axon Ivy > New > DMN Rule in the menu of the project and select its decision.";
-    String NO_DECISION = "Version %d of model '%s' has no decision '%s'. Its decisions are: %s";
+    String NO_DECISION = "%s has no decision '%s'. Its decisions are: %s";
+    String VERSION = "Version %d of model '%s'";
+    String FILE = "The file of model '%s'";
   }
 
   private interface Logs {
     String ONLY_ONE = "Only one decision is evaluated. Using %s and ignoring the others of %s";
   }
 
-  /** The value of the decision dropdown that asked for a generated file, before files were created in the menu. */
+  /** Legacy dropdown value of 'New DMN...'. */
   private static final String NEW_DMN = "#create";
 
-  /** @return the first entry selected in the decision dropdown of the element */
   static RuleSelection of(RuleTaskElement element) {
     List<String> selected = element.selectedDecisions();
     String value = selected.isEmpty() ? "" : StringUtils.trimToEmpty(selected.get(0));
@@ -61,27 +58,30 @@ record RuleSelection(String model, String decision) {
     return Conf.outputKey(choice(), decisionName, output);
   }
 
-  /** @return what the element evaluates, for a message */
   String described() {
     return decision == null ? "the model '" + model + "'" : "the decision '" + decision + "' in model '" + model + "'";
   }
 
-  /** @return the selected decisions of the model: the one, or all of them */
   List<DmnModelInfo.Decision> decisions(DmnModelInfo info) {
     return decision == null ? info.decisions() : info.decision(decision).map(List::of).orElse(List.of());
   }
 
-  /**
-   * @return the inputs the selected decisions need in the version. The version may not be the file of the project: a
-   *         version that a rule owner activated in the Portal stays active, and may need other inputs.
-   */
+  /** A rule owner's active version may need other inputs than the project file. */
   List<String> inputNames(ModelVersion version, DmnModelInfo info) {
+    return inputNames(Errors.VERSION.formatted(version.version(), model), info);
+  }
+
+  List<String> inputNames(DmnModelInfo info) {
+    return inputNames(Errors.FILE.formatted(model), info);
+  }
+
+  private List<String> inputNames(String source, DmnModelInfo info) {
     if (decision == null) {
       return info.inputNames();
     }
     return info.decision(decision)
         .map(DmnModelInfo.Decision::requiredInputs)
         .orElseThrow(() -> new IllegalArgumentException(
-            Errors.NO_DECISION.formatted(version.version(), model, decision, info.decisionNames())));
+            Errors.NO_DECISION.formatted(source, decision, info.decisionNames())));
   }
 }

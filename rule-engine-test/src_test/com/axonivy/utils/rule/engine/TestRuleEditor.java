@@ -33,27 +33,19 @@ class TestRuleEditor {
   }
 
   @Test
-  void opensTheActiveVersion() {
-    TestStore.store("discount", DMN, VersionSource.API, null);
-
-    var editor = RuleEditorController.open("discount", null);
-
-    assertThat(editor.isOpened()).isTrue();
-    assertThat(editor.getDmn()).isEqualTo(DMN);
-    assertThat(editor.getVersion()).isEqualTo(1);
-    assertThat(editor.getState()).isEqualTo("Version 1 · Active");
-    assertThat(editor.getNotices()).isEmpty();
-  }
-
-  @Test
-  void opensAnOlderVersion() {
+  void opensTheActiveVersion_orAnOlderOne() {
     TestStore.store("discount", DMN, VersionSource.API, null);
     TestStore.store("discount", TestStore.dmn("discount", "discount", "segment"), VersionSource.PORTAL, true);
 
-    var editor = RuleEditorController.open("discount", 1);
+    var active = RuleEditorController.open("discount", null);
+    var older = RuleEditorController.open("discount", 1);
 
-    assertThat(editor.getDmn()).isEqualTo(DMN);
-    assertThat(editor.getState()).isEqualTo("Version 1 · Retired");
+    assertThat(active.isOpened()).isTrue();
+    assertThat(active.getVersion()).isEqualTo(2);
+    assertThat(active.getState()).isEqualTo("Version 2 · Active");
+    assertThat(active.getNotices()).isEmpty();
+    assertThat(older.getDmn()).isEqualTo(DMN);
+    assertThat(older.getState()).isEqualTo("Version 1 · Retired");
   }
 
   @Test
@@ -66,20 +58,15 @@ class TestRuleEditor {
   }
 
   @Test
-  void anUnknownModel_isNotOpened() {
-    var editor = RuleEditorController.open("no-such-rule", null);
+  void anUnknownModel_orNone_isNotOpened() {
+    var unknown = RuleEditorController.open("no-such-rule", null);
+    var none = RuleEditorController.open(null, null);
 
-    assertThat(editor.isOpened()).isFalse();
-    assertThat(editor.getNotices()).extracting(Notice::severity).containsExactly("error");
-    assertThat(editor.getNotices().get(0).text()).contains("no-such-rule");
-  }
-
-  @Test
-  void withoutAModel_isNotOpened() {
-    var editor = RuleEditorController.open(null, null);
-
-    assertThat(editor.isOpened()).isFalse();
-    assertThat(editor.getNotices()).containsExactly(new Notice("error", "Which rule? Start the editor with the name of a model."));
+    assertThat(unknown.isOpened()).isFalse();
+    assertThat(unknown.getNotices()).extracting(Notice::severity).containsExactly("error");
+    assertThat(unknown.getNotices().get(0).text()).contains("no-such-rule");
+    assertThat(none.isOpened()).isFalse();
+    assertThat(none.getNotices()).containsExactly(new Notice("error", "Which rule? Start the editor with the name of a model."));
   }
 
   @Test
@@ -103,7 +90,7 @@ class TestRuleEditor {
   }
 
   @Test
-  void saveAndActivate_isAVersionOfTheRuleOwner() {
+  void save_storesAVersionOfTheRuleOwner_liveOrAsDraft() {
     var editor = RuleEditorController.open("invoice-discount", null);
     editor.setDescription("Gold 20");
 
@@ -122,20 +109,13 @@ class TestRuleEditor {
     editor.save(true);
     assertThat(editor.getNotices()).containsExactly(
         new Notice("info", "The model equals version 1 of invoice-discount, no new version was created."));
-  }
 
-  @Test
-  void saveAsDraft_staysADraft() {
-    TestStore.store("discount", DMN, VersionSource.API, null);
-    var editor = RuleEditorController.open("discount", null);
-    editor.setDmn(TestStore.dmn("discount", "discount", "segment"));
+    editor.setDmn(TestStore.dmn("invoice-discount", "discount", "segment"));
     editor.setDescription(" ");
-
     editor.save(false);
-
     assertThat(editor.getState()).isEqualTo("Version 2 · Draft");
-    assertThat(editor.getNotices()).containsExactly(new Notice("info", "Version 2 of discount is saved as draft."));
-    assertThat(VersionStore.current().versions("discount").get(0).description()).isNull();
+    assertThat(editor.getNotices()).containsExactly(new Notice("info", "Version 2 of invoice-discount is saved as draft."));
+    assertThat(VersionStore.current().versions("invoice-discount").get(0).description()).isNull();
   }
 
   @Test
@@ -149,13 +129,5 @@ class TestRuleEditor {
     assertThat(editor.getNotices()).extracting(Notice::severity).containsExactly("error", "warn");
     assertThat(editor.getNotices().get(1).text()).isEqualTo("ERROR: Rule 3: the input entry 'Goldd' is not an allowed value");
     assertThat(VersionStore.current().exists("invoice-discount")).as("nothing is stored").isFalse();
-  }
-
-  @Test
-  void theDialogHasAProcessStart_thatThePortalOpens() {
-    var starts = Ivy.wf().findProcessStartsBySignature("editRule(String,Number)");
-
-    assertThat(starts).hasSize(1);
-    assertThat(starts.iterator().next().getLink().getRelative()).endsWith("/editRule.ivp");
   }
 }

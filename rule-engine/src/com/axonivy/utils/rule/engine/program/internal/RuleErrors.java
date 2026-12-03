@@ -3,26 +3,22 @@ package com.axonivy.utils.rule.engine.program.internal;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException;
 
 import ch.ivyteam.ivy.bpm.error.BpmError;
 
-/**
- * The BPMN errors of the Business Rule Task. Catch them with an Error Boundary Event or an Error Start Event.
- */
+/** BPMN errors of the Business Rule Task. */
 public final class RuleErrors {
 
-  /** The DMN engine did not answer within the timeout. */
   public static final String TIMEOUT = "rule:engine:timeout";
-  /** The call was refused or failed: unknown model or decision, invalid DMN file or a failed evaluation. */
+  public static final String UNREACHABLE = "rule:engine:unreachable";
+  /** Unknown model or decision, invalid DMN file or failed evaluation. */
   public static final String DMN = "rule:engine:dmn";
-  /** The element is not configured completely or process data cannot be mapped to the decision. */
+  /** Incomplete configuration, or process data that cannot be mapped. */
   public static final String MAPPING = "rule:engine:mapping";
 
-  /** Attribute of the BPMN error: error code, e.g. MODEL_NOT_FOUND or EVALUATION_FAILED. */
   public static final String ATTRIBUTE_CODE = "ruleEngineCode";
-  /** Attribute of the BPMN error: findings of the DMN engine as text. */
   public static final String ATTRIBUTE_DETAILS = "ruleEngineDetails";
-  /** Attribute of the BPMN error: name of the model. */
   public static final String ATTRIBUTE_MODEL = "ruleEngineModel";
 
   private RuleErrors() {}
@@ -53,6 +49,9 @@ public final class RuleErrors {
   }
 
   private static String code(RuleEngineException ex) {
-    return ex instanceof RuleEngineTimeoutException ? TIMEOUT : DMN;
+    if (ex instanceof RuleEngineTimeoutException) {
+      return TIMEOUT;
+    }
+    return ex instanceof RuleEngineUnreachableException ? UNREACHABLE : DMN;
   }
 }

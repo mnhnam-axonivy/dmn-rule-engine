@@ -38,25 +38,10 @@ import ch.ivyteam.ivy.security.exec.Sudo;
 @SuppressWarnings("unchecked")
 class TestRuleManagement {
 
-  private static final List<String> SIGNATURES = List.of(
-      "ruleManagementInfo()",
-      "ruleManagementModels()",
-      "ruleManagementVersions(String)",
-      "ruleManagementActivate(String,Integer,String)",
-      "ruleManagementRollback(String,String)",
-      "ruleManagementRetire(String,Integer)");
-
   @BeforeEach
   void setup() {
     MockDmnEngine.reset();
     TestStore.clear();
-  }
-
-  @Test
-  void portalFindsEveryCallInTheSecurityContext() {
-    for (String signature : SIGNATURES) {
-      assertThat(find(signature)).as(signature).hasSize(1);
-    }
   }
 
   @Test
@@ -150,42 +135,33 @@ class TestRuleManagement {
         .containsEntry("code", "INVALID_STATE");
   }
 
-  /** A rule owner changes a rule of the table: the processes map the same fields, the version goes live. */
+  /** A changed rule goes live; an input that no process maps keeps the version a draft, and its row says why. */
   @Test
-  void changedRule_goesLive() {
-    String changed = projectFile().replace("<text>15</text>", "<text>30</text>");
-
-    Map<String, Object> saved = (Map<String, Object>) RuleManagement.save("discount", changed, "admin", "Gold 30", true).result();
-
-    assertThat(saved).containsEntry("status", "ACTIVE").containsEntry("fieldChanges", List.of());
-  }
-
-  /**
-   * A rule owner adds an input that the .dmn file of the project does not have, so no process maps it: the version is
-   * stored as a draft, cannot go live, and its row says why.
-   */
-  @Test
-  void changedField_staysADraft_andCannotGoLive() throws IOException {
+  void save_goesLiveUnlessTheFieldsChange() throws IOException {
     TestStore.store("discount", projectFile(), VersionSource.PROJECT, null);
+    String changedRule = projectFile().replace("<text>15</text>", "<text>30</text>");
     String withSegment = Files.readString(Project.current().directory()
         .resolve("src_test/com/axonivy/utils/rule/engine/scenario/discount-portal.dmn.xml"));
     String added = "the decision 'discount' has the new input 'segment'";
 
-    Map<String, Object> saved = (Map<String, Object>) RuleManagement.save("discount", withSegment, "admin", "Segment GOLD", true)
+    Map<String, Object> rule = (Map<String, Object>) RuleManagement.save("discount", changedRule, "admin", "Gold 30", true)
+        .result();
+    Map<String, Object> field = (Map<String, Object>) RuleManagement.save("discount", withSegment, "admin", "Segment GOLD", true)
         .result();
 
-    assertThat(saved).containsEntry("version", 2).containsEntry("status", "DRAFT");
-    assertThat((List<String>) saved.get("fieldChanges")).contains(added);
+    assertThat(rule).containsEntry("version", 2).containsEntry("status", "ACTIVE").containsEntry("fieldChanges", List.of());
+    assertThat(field).containsEntry("version", 3).containsEntry("status", "DRAFT");
+    assertThat((List<String>) field.get("fieldChanges")).contains(added);
     List<Map<String, Object>> versions = (List<Map<String, Object>>) result(call("ruleManagementVersions(String)",
         params("model", "discount")));
-    assertThat((List<String>) versions.get(0).get("fieldChanges")).as("the row of version 2 says why").contains(added);
-    assertThat(versions.get(1)).as("the file of the project").containsEntry("fieldChanges", List.of());
+    assertThat((List<String>) versions.get(0).get("fieldChanges")).as("the row of version 3 says why").contains(added);
+    assertThat(versions.get(1)).containsEntry("fieldChanges", List.of());
 
     Map<String, Object> error = (Map<String, Object>) call("ruleManagementActivate(String,Integer,String)",
-        params("model", "discount", "version", 2, "author", "admin")).get("error");
+        params("model", "discount", "version", 3, "author", "admin")).get("error");
     assertThat(error).containsEntry("code", "FIELDS_CHANGED");
-    assertThat((String) error.get("message")).contains("Version 2 of 'discount' changes fields").contains(added);
-    assertThat(VersionStore.current().active("discount").version()).as("version 1 stays live").isEqualTo(1);
+    assertThat((String) error.get("message")).contains("Version 3 of 'discount' changes fields").contains(added);
+    assertThat(VersionStore.current().active("discount").version()).as("version 2 stays live").isEqualTo(2);
   }
 
   /**

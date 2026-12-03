@@ -7,14 +7,15 @@
   <name>Axon Ivy Rules Engine</name>
 
   <modules>
-    <!-- Ivy connector: Business Rule Task, versions, the DMN engine of Apache KIE as Maven dependency -->
     <module>rule-engine</module>
-    <!-- the DMN editor dialog: a project of its own, the KIE editor is big -->
+    <!-- optional: without it, the connector uses the engine at RuleEngine.Url -->
+    <module>rule-engine-jit</module>
+    <!-- a project of its own: the KIE editor is big -->
     <module>rule-engine-editor</module>
     <module>rule-engine-demo</module>
     <module>rule-engine-test</module>
     <module>rule-engine-product</module>
-    <!-- not a Maven module: the VS Code extension in rule-engine-vscode is built with pnpm -->
+    <!-- not Maven: rule-engine-vscode (pnpm) and docker-examples (Docker) -->
   </modules>
 
   <build>

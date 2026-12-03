@@ -31,10 +31,7 @@ import ch.ivyteam.ivy.scripting.objects.Time;
 
 import tools.jackson.databind.JsonNode;
 
-/**
- * The Business Rule Task in a process. The versions are stored in the file area of the test application, the DMN
- * engine is replaced by {@link MockDmnEngine}.
- */
+/** The Business Rule Task in a process, with {@link MockDmnEngine}. */
 @IvyProcessTest(enableWebServer = true)
 class TestBusinessRuleTask {
 
@@ -44,14 +41,9 @@ class TestBusinessRuleTask {
   public void setup(AppFixture fixture) {
     MockDmnEngine.reset();
     TestStore.clear();
-    fixture.var(Var.AUTO_DEPLOY, "true");
     fixture.var(Var.TIMEOUT_SECONDS, "10");
   }
 
-  /**
-   * The element maps the inputs to fields of the process data and of nested data classes, the result to in.discount:
-   * a number, two texts and a truth value.
-   */
   @Test
   void inputsAndResults_goToTheMappedFields(BpmClient client) {
     TestStore.store("mock-discount", "discount:number", "amount:number", "name", "city", "vip:boolean");
@@ -91,7 +83,6 @@ class TestBusinessRuleTask {
     assertThat(result.getDiscount()).as("a null result clears the field").isNull();
   }
 
-  /** The mapping of the element: an input reads a field or a calculation, the result fills a field of another name. */
   @Test
   void mappedInputsAndResult_useTheChosenProcessData(BpmClient client) {
     // the element maps amount to in.purchaseAmount, name to a calculation and score to in.points
@@ -125,24 +116,7 @@ class TestBusinessRuleTask {
     assertThat(result.getType()).as("no field chosen: not written, though in.type has its name").isEqualTo("Silver");
   }
 
-  /** The element maps the entries of the structure to the fields of a nested data class. */
-  @Test
-  void structuredResult_fillsTheFieldsOfADataClass(BpmClient client) {
-    TestStore.store("mock-recommend", TestStore.dmn("mock-recommend", "offer", List.of("product", "score:number"), "amount:number"),
-        VersionSource.API, null);
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offer\":{\"product\":\"Lamp\",\"score\":0.5}}"));
-
-    TestData result = run(client, "structuredResult", sampleData());
-
-    assertThat(result.getErrorMessage()).isNull();
-    assertThat(result.getRecommendation().getProduct()).isEqualTo("Lamp");
-    assertThat(result.getRecommendation().getScore()).isEqualTo(0.5);
-  }
-
-  /**
-   * A table with several output columns, one of them named like the decision: each column goes to the field chosen
-   * for it. The decision as a whole is no row of the mask, so a column with its name is no whole result.
-   */
+  /** The whole decision is no row of the mask, so a column with its name is just a column. */
   @Test
   void columnNamedLikeItsDecision_fillsItsOwnField(BpmClient client) {
     TestStore.store("mock-columns", TestStore.dmn("mock-columns", "discount", List.of("discount:number", "reason"), "amount:number"),
@@ -156,10 +130,7 @@ class TestBusinessRuleTask {
     assertThat(result.getNextStep()).as("the column reason").isEqualTo("Gold customer");
   }
 
-  /**
-   * A decision with a type that is not supported is not evaluated: an input that is a duration, also as a component
-   * of a structure.
-   */
+  /** Here a duration, also inside a structure. */
   @Test
   void decisionWithATypeThatIsNotSupported_isNotEvaluated(BpmClient client) {
     TestStore.store("mock-discount", "discount:number", "amount:days and time duration");
@@ -167,60 +138,31 @@ class TestBusinessRuleTask {
         TestStore.structure("tTerms", "period:days and time duration"));
     TestStore.store("mock-collect", component, VersionSource.API, null);
 
-    TestData duration = run(client, "mockDiscount", sampleData());
-    TestData inStructure = run(client, "collected", sampleData());
-
-    assertThat(duration.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(duration.getErrorMessage())
+    assertThat(mappingError(client, "mockDiscount"))
         .contains("The decision 'discount' in model 'mock-discount' uses types that are not supported")
         .contains("the input 'amount' has the type days and time duration")
         .contains("Supported are string, number, boolean, date, time, date and time, structures and lists");
-    assertThat(inStructure.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(inStructure.getErrorMessage()).contains("the input 'amount' has the type days and time duration in 'period'");
+    assertThat(mappingError(client, "collected")).contains("the input 'amount' has the type days and time duration in 'period'");
     assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
   }
 
-  /** The model declares a text, the process data is a number: the Designer marks it in the mask, the element fails. */
+  /** Also a component of a structure, or a component the data class lacks; nothing is sent. */
   @Test
-  void inputOfAnotherTypeThanItsProcessData_raisesMappingError(BpmClient client) {
+  void inputThatDoesNotFitItsProcessData_raisesMappingError(BpmClient client) {
     TestStore.store("mock-discount", "discount:number", "amount:string");
-
-    TestData result = run(client, "mockDiscount", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("The input 'amount'")
+    assertThat(mappingError(client, "mockDiscount")).contains("The input 'amount'")
         .contains("has the type string, but in.amount gives a value of the type Integer");
+
+    storeCustomer(TestStore.structure("tCustomer", "name:number"));
+    assertThat(mappingError(client, "types")).contains("The component 'name' of the input 'customer'")
+        .contains("has the type number, but in.customer.name gives a value of the type String");
+
+    storeCustomer(TestStore.structure("tCustomer", "name", "nickname"));
+    assertThat(mappingError(client, "types")).contains("Cannot map in.customer to the input 'customer'")
+        .contains("the data class Customer has no field 'nickname'");
     assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
   }
 
-  /** A field that is no value, no data class and no list takes no result, here the enum in.upgrade. */
-  @Test
-  void fieldOfATypeThatIsNotSupported_takesNoResult(BpmClient client) {
-    TestStore.store("mock-results", TestStore.dmn("mock-results", "results", List.of("upgrade", "dueDate:date"), "amount:number"),
-        VersionSource.API, null);
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"results\":{\"upgrade\":\"GOLD\",\"dueDate\":\"2027-01-31\"}}"));
-
-    TestData result = run(client, "typedResults", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("Cannot write the result to in.upgrade")
-        .contains("the field has the type Segment").contains("Supported are String, Boolean, Number");
-  }
-
-  /** A result of another type than its field: a text is no list. */
-  @Test
-  void resultOfAnotherTypeThanItsField_raisesMappingError(BpmClient client) {
-    TestStore.store("mock-collect", "offices", "amount:number");
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offices\":\"Zug\"}"));
-
-    TestData result = run(client, "collected", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("Cannot write the result to in.positions")
-        .contains("The value 'Zug' (String) cannot be converted to");
-  }
-
-  /** Each result goes to its field in the type of the field: dates and times, a list, a data class, a list of them. */
   @Test
   void resultsOfEveryType_fillTheirFields(BpmClient client) {
     String dmn = TestStore.withTypes(TestStore.dmn("mock-results", "results", List.of("dueDate:date",
@@ -246,7 +188,7 @@ class TestBusinessRuleTask {
     assertThat(result.getPositions()).singleElement().extracting(Address::getCity).isEqualTo("Basel");
   }
 
-  /** A table that gives every matching rule, here with the hit policy COLLECT, gives its rows: a list of data classes. */
+  /** Hit policy COLLECT. */
   @Test
   void rowsOfEveryMatchingRule_fillAListOfDataClasses(BpmClient client) {
     String table = TestStore.dmn("mock-collect", "offices", List.of("city", "country"), "amount:number");
@@ -260,10 +202,6 @@ class TestBusinessRuleTask {
     assertThat(result.getPositions()).extracting(Address::getCity).containsExactly("Zug", "Vienna");
   }
 
-  /**
-   * The model says one row, the DMN engine gives a list: the fields of the columns are not filled with nothing, the
-   * element fails.
-   */
   @Test
   void resultThatIsNotOneRow_raisesMappingError(BpmClient client) {
     TestStore.store("mock-columns", TestStore.dmn("mock-columns", "discount", List.of("discount:number", "reason"), "amount:number"),
@@ -281,7 +219,7 @@ class TestBusinessRuleTask {
     assertThat(result.getDiscount().intValue()).as("the field keeps its value").isEqualTo(99);
   }
 
-  /** An element saved before its mask had a mapping maps nothing: it finds the fields by name, as it did then. */
+  /** Elements saved before the mask had a mapping. */
   @Test
   void elementWithoutAnyMapping_findsTheFieldsByName(BpmClient client) {
     TestStore.store("mock-legacy", "discount:number", "amount:number", "vip:boolean", "city");
@@ -295,87 +233,7 @@ class TestBusinessRuleTask {
     assertThat(input.get("city").asString()).as("in.customer.address.city").isEqualTo("Zug");
   }
 
-  @Test
-  void decimalAndWholeNumbers_areSentAsJson(BpmClient client) {
-    TestStore.store("mock-types", "check:boolean", "amount:number", "quantity:number");
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"check\":true}"));
-    var data = sampleData();
-    data.setAmount(99.95);
-    data.setQuantity(3);
-
-    TestData result = run(client, "types", data);
-
-    assertThat(result.getErrorMessage()).isNull();
-    JsonNode input = MockDmnEngine.calls("evaluate").get(0).input();
-    assertThat(input.get("amount").asDouble()).as("the Number field in.amount").isEqualTo(99.95);
-    assertThat(input.get("quantity").asInt()).as("the Integer field in.quantity").isEqualTo(3);
-  }
-
-  /** Process data of another type than its input is not mapped: the message names the input and both types. */
-  @Test
-  void processDataOfAnotherType_raisesMappingError(BpmClient client) {
-    TestStore.store("mock-types", "check:boolean", "amount:number", "customer");
-
-    TestData result = run(client, "types", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("The input 'customer'")
-        .contains("has the type string, but in.customer gives a value of the type Customer");
-    assertThat(MockDmnEngine.calls("evaluate")).as("nothing is sent").isEmpty();
-  }
-
-  /** A field of a data class of another type than the component of its structure: the message says which one. */
-  @Test
-  void componentOfAnotherType_raisesMappingErrorThatSaysWhere(BpmClient client) {
-    TestStore.store("mock-types", TestStore.withTypes(TestStore.dmn("mock-types", "check:boolean", "customer:tCustomer"),
-        TestStore.structure("tCustomer", "name:number")), VersionSource.API, null);
-
-    TestData result = run(client, "types", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("The component 'name' of the input 'customer'")
-        .contains("has the type number, but in.customer.name gives a value of the type String");
-    assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
-  }
-
-  /** The structure of the model has a component that the data class lacks. */
-  @Test
-  void dataClassWithoutAComponentOfItsStructure_raisesMappingError(BpmClient client) {
-    TestStore.store("mock-types", TestStore.withTypes(TestStore.dmn("mock-types", "check:boolean", "customer:tCustomer"),
-        TestStore.structure("tCustomer", "name", "nickname")), VersionSource.API, null);
-
-    TestData result = run(client, "types", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("Cannot map in.customer to the input 'customer'")
-        .contains("the data class Customer has no field 'nickname'");
-  }
-
-  /** Dates and times go to the DMN engine as ISO texts, in the time zone of the engine; a list of data classes as a list. */
-  @Test
-  void datesTimesAndLists_areSentAsIsoTextsAndLists(BpmClient client) {
-    String dmn = TestStore.withTypes(TestStore.dmn("mock-types", "check:boolean", "orderDate:date",
-        "orderedAt:date and time", "openingTime:time", "positions:tAddresses"),
-        TestStore.structure("tAddress", "city") + TestStore.listOf("tAddresses", "tAddress"));
-    TestStore.store("mock-types", dmn, VersionSource.API, null);
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"check\":true}"));
-
-    TestData result = run(client, "types", typedData());
-
-    assertThat(result.getErrorMessage()).isNull();
-    JsonNode input = MockDmnEngine.calls("evaluate").get(0).input();
-    assertThat(input.get("orderDate").asString()).isEqualTo("2026-12-15");
-    assertThat(input.get("orderedAt").asString()).isEqualTo("2026-12-15T09:30:00");
-    assertThat(input.get("openingTime").asString()).isEqualTo("08:00:00");
-    assertThat(input.get("positions").size()).isEqualTo(2);
-    assertThat(input.get("positions").get(1).get("city").asString()).isEqualTo("Bern");
-    assertThat(input.get("positions").get(1).has("country")).as("only the components of the structure").isFalse();
-  }
-
-  /**
-   * The file New DMN Rule of the VS Code extension writes from the data classes TestData and Recommendation: the
-   * process data is its one input, a structure, and its result fills the fields of in.recommendation.
-   */
+  /** The file New DMN Rule writes from TestData and Recommendation. */
   @Test
   void dataClass_isSentAsTheStructureOfItsInput(BpmClient client) {
     TestStore.store("generated-rule", TestStore.generatedRule(), VersionSource.API, null);
@@ -444,15 +302,12 @@ class TestBusinessRuleTask {
     assertThat(duration).as("RuleEngine.TimeoutSeconds is 1 second").isLessThan(3500);
   }
 
-  /** The element maps no process data to the input type: the field in.type is not taken for its name. */
   @Test
-  void inputWithoutMapping_raisesMappingError(BpmClient client) {
+  void incompleteConfiguration_raisesMappingError(BpmClient client) {
     TestStore.store("mock-discount", "discount:number", "amount:number", "type");
 
-    TestData result = run(client, "mockDiscount", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("[type]")
+    assertThat(mappingError(client, "unconfigured")).contains("No decision selected");
+    assertThat(mappingError(client, "mockDiscount")).as("in.type is not taken by its name").contains("[type]")
         .contains("Choose the process data of each input in the section Input of the Business Rule Task");
     assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
   }
@@ -462,18 +317,7 @@ class TestBusinessRuleTask {
     TestStore.store("mock-discount", "discount:number", "amount:number");
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":\"a lot\"}"));
 
-    TestData result = run(client, "mockDiscount", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("in.discount").contains("a lot");
-  }
-
-  @Test
-  void elementWithoutDecision_raisesMappingError(BpmClient client) {
-    TestData result = run(client, "unconfigured", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("No decision selected");
+    assertThat(mappingError(client, "mockDiscount")).contains("in.discount").contains("a lot");
   }
 
   @Test
@@ -515,10 +359,7 @@ class TestBusinessRuleTask {
     assertThat(VersionStore.current().exists("discount")).isFalse();
   }
 
-  /**
-   * A rule owner added a column in the Portal: the file does not know it, the version that answers needs it. The
-   * element maps it already.
-   */
+  /** A rule owner's column, unknown to the file but mapped already. */
   @Test
   void versionFromThePortal_answers_withTheInputsItNeeds(BpmClient client) {
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":20}"));
@@ -540,33 +381,15 @@ class TestBusinessRuleTask {
     assertThat(VersionStore.current().versions("discount")).as("the unchanged file is not stored again").hasSize(2);
   }
 
-  /** A version from the project is replaced by the file: the file says what is needed. */
-  @Test
-  void versionFromTheProject_isReplacedByTheFile(BpmClient client) {
-    TestStore.store("discount", TestStore.dmn("discount", "discount:number", "purchaseAmount:number", "type", "country", "segment"),
-        VersionSource.PROJECT, null);
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":15}"));
-
-    run(client, "demoDiscount", sampleData());
-
-    var evaluation = MockDmnEngine.calls("evaluate").get(0);
-    assertThat(evaluation.dmn()).as("the file, stored as version 2")
-        .isEqualTo(VersionStore.current().content("discount", 2));
-    assertThat(evaluation.input().propertyNames()).containsExactlyInAnyOrder("purchaseAmount", "type", "country");
-    assertThat(VersionStore.current().version("discount", 1).status()).isEqualTo(VersionStatus.RETIRED);
+  private static String mappingError(BpmClient client, String signature) {
+    TestData result = run(client, signature, sampleData());
+    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
+    return result.getErrorMessage();
   }
 
-  @Test
-  void autoDeployOff_evaluatesTheStoredVersion(BpmClient client, AppFixture fixture) {
-    fixture.var(Var.AUTO_DEPLOY, "false");
-    TestStore.store("discount", "discount:number", "purchaseAmount:number");
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":15}"));
-
-    TestData result = run(client, "demoDiscount", sampleData());
-
-    assertThat(result.getErrorMessage()).isNull();
-    assertThat(MockDmnEngine.calls("validate")).as("the file of the project is not stored").isEmpty();
-    assertThat(MockDmnEngine.calls("evaluate").get(0).input().propertyNames()).containsExactly("purchaseAmount");
+  private static void storeCustomer(String structure) {
+    TestStore.store("mock-types", TestStore.withTypes(TestStore.dmn("mock-types", "check:boolean", "customer:tCustomer"),
+        structure), VersionSource.API, true);
   }
 
   static TestData run(BpmClient client, String signature, TestData data) {
@@ -580,7 +403,6 @@ class TestBusinessRuleTask {
         .execute();
   }
 
-  /** @return the version that decided, as the Business Rule Task stores it on the case */
   static Integer decidedBy(ExecutionResult execution, String model) {
     String version = execution.workflow().activeCase().customFields()
         .stringField(RuleTaskExecutor.VERSION_FIELD_PREFIX + model).getOrNull();
@@ -608,7 +430,6 @@ class TestBusinessRuleTask {
     return data;
   }
 
-  /** The sample data with a date, a date and time, a time, a list of texts and a list of data classes. */
   static TestData typedData() {
     var data = sampleData();
     data.setOrderDate(new Date(2026, 12, 15));

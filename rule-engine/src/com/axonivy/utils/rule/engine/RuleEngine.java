@@ -8,9 +8,13 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
+import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
+import com.axonivy.utils.rule.engine.engine.DecisionService;
 import com.axonivy.utils.rule.engine.engine.DmnEngine;
+import com.axonivy.utils.rule.engine.engine.EngineKind;
 import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
+import com.axonivy.utils.rule.engine.engine.internal.Engines;
 import com.axonivy.utils.rule.engine.evaluation.Evaluator;
 import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateRequest;
 import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateResponse;
@@ -23,19 +27,9 @@ import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 import ch.ivyteam.ivy.application.project.Project;
 
 /**
- * Java API of the Axon Ivy Rules Engine: evaluate decisions and manage the versions of DMN models.
- * <p>This is the API for a Rules UI. The versions are stored in the file area of the application, see
- * {@link VersionStore}. Decisions are evaluated by the DMN engine of the Kogito JIT executor, in this JVM, see
- * {@link RuleEngineClient}. A change is live as soon as the call returns.</p>
- *
- * <pre><code>
- * // a business user changed a rule in the editor of the Portal
- * ModelVersion draft = RuleEngine.register("discount", dmnXml, "rule.editor", "Gold discount raised");
- * RuleEngine.approve("discount", draft.version());
- * RuleEngine.activate("discount", draft.version(), "rule.approver");
- * // something is wrong: back to the version that was active before
- * RuleEngine.rollback("discount", "rule.approver");
- * </code></pre>
+ * Java API of the rule engine: evaluate decisions and manage the versions of DMN models.
+ * <p>With a decision service (see {@link EngineKind}) the rules are read-only: the version calls fail with
+ * NOT_EDITABLE and {@link #evaluate(String, String, Map)} calls the model the service holds.</p>
  */
 public final class RuleEngine {
 
@@ -44,56 +38,87 @@ public final class RuleEngine {
   }
 
   private static volatile DmnEngine engine;
+  private static volatile DecisionService decisionService;
 
   private RuleEngine() {}
 
-  /** @return a client of the DMN engine, with the timeout of the variable <code>RuleEngine.TimeoutSeconds</code> */
+  /**
+   * @throws com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException without rule-engine-jit and
+   *           without an engine answering at RuleEngine.Url
+   */
   public static RuleEngineClient client() {
     return client(RuleEngineConfig.fromVariables());
   }
 
   public static RuleEngineClient client(RuleEngineConfig config) {
-    return RuleEngineClient.builder().engine(engine).timeout(config.timeout()).build();
+    if (engine != null) {
+      return RuleEngineClient.builder().engine(engine).timeout(config.timeout()).build();
+    }
+    if (decisionService != null) {
+      return RuleEngineClient.builder().decisionService(decisionService).timeout(config.timeout()).build();
+    }
+    return Engines.client(config);
   }
 
-  /** Replaces the DMN engine of {@link #client()}, e.g. by a stand-in in tests; null for the default one. */
+  /** Overrides the engine, e.g. in tests; null restores the application's engine. */
   public static void engine(DmnEngine replacement) {
     engine = replacement;
+    decisionService = null;
+  }
+
+  /** Overrides the engine with a decision service, e.g. in tests. */
+  public static void decisionService(DecisionService replacement) {
+    decisionService = replacement;
+    engine = null;
+  }
+
+  public static EngineKind engineKind() {
+    return client().kind();
+  }
+
+  public static boolean editable() {
+    return client().editable();
+  }
+
+  /** @return the definitions name of the model's .dmn file, by which a decision service knows it */
+  public static String deployedName(String model) {
+    return ProjectDmnFiles.findInApplication(model)
+        .map(file -> ProjectDmnFiles.load(file).info())
+        .map(DmnModelInfo::name)
+        .filter(name -> !name.isBlank())
+        .orElse(model);
   }
 
   /**
-   * Evaluates a decision with the active version of a model.
-   *
-   * @param model name of the model, the name of the .dmn file without extension
-   * @param decision name of the decision, or null to evaluate all decisions of the model
-   * @param input values by the name of the DMN input
+   * Evaluates the active version.
+   * @param model the .dmn file name without extension
+   * @param decision null for all decisions
    */
   public static EvaluateResponse evaluate(String model, String decision, Map<String, Object> input) {
+    var client = client();
+    var request = EvaluateRequest.builder().decision(decision).input(input).build();
+    if (!client.editable()) {
+      return Evaluator.evaluateDeployed(client, model, deployedName(model), request);
+    }
     var store = VersionStore.current();
-    return Evaluator.evaluate(client(), store, store.active(model),
-        EvaluateRequest.builder().decision(decision).input(input).build());
+    return Evaluator.evaluate(client, store, store.active(model), request);
   }
 
-  /**
-   * Evaluates a decision with a specific version, active or not, e.g. a draft for a test run before it goes live.
-   */
   public static EvaluateResponse evaluate(String model, int version, String decision, Map<String, Object> input) {
+    var client = editableClient();
     var store = VersionStore.current();
-    return Evaluator.evaluate(client(), store, store.version(model, version),
+    return Evaluator.evaluate(client, store, store.version(model, version),
         EvaluateRequest.builder().decision(decision).input(input).build());
   }
 
-  /** @return all versions of a model, newest first */
+  /** @return newest first */
   public static List<ModelVersion> versions(String model) {
     return VersionStore.current().versions(model);
   }
 
-  /**
-   * Stores a changed DMN file as a new draft, e.g. from a Rules UI. It does not go live before it is activated.
-   * The DMN engine checks the file first.
-   */
+  /** Stores a new draft after the engine checked it. */
   public static ModelVersion register(String model, String dmn, String author, String description) {
-    return ModelDeployer.register(client(), VersionStore.current(), model, RegisterVersionRequest.builder()
+    return ModelDeployer.register(editableClient(), VersionStore.current(), model, RegisterVersionRequest.builder()
         .content(dmn)
         .author(author)
         .description(description)
@@ -102,48 +127,39 @@ public final class RuleEngine {
         .build());
   }
 
-  /** Releases a draft for activation. */
   public static ModelVersion approve(String model, int version) {
+    editableClient();
     return VersionStore.current().approve(model, version);
   }
 
-  /** Makes a version live at once. The version that was active is retired. */
   public static ModelVersion activate(String model, int version, String user) {
+    editableClient();
     return VersionStore.current().activate(model, version, user, null);
   }
 
-  /** Makes a version live at the effective date. Until then the current version stays active. */
   public static ModelVersion activate(String model, int version, String user, OffsetDateTime effectiveDate) {
+    editableClient();
     return VersionStore.current().activate(model, version, user, effectiveDate);
   }
 
-  /** Activates the version that was active before the current one. */
   public static ModelVersion rollback(String model, String user) {
+    editableClient();
     return VersionStore.current().rollback(model, user);
   }
 
-  /** Withdraws a version that is not active. */
   public static ModelVersion retire(String model, int version) {
+    editableClient();
     return VersionStore.current().retire(model, version);
   }
 
-  /**
-   * Stores the .dmn files of a project as versions. This is what happens on a deployment.
-   * A version from the project goes live, unless the active version was activated from the Portal.
-   *
-   * @return the version of every .dmn file of the project
-   */
+  /** Stores the project's .dmn files as versions; they go live unless a rule owner's version is active. */
   public static List<ModelVersion> deploy(Project project) {
-    return ModelDeployer.deployAll(project, client(), VersionStore.current());
+    return ModelDeployer.deployAll(project, editableClient(), VersionStore.current());
   }
 
-  /**
-   * Writes the DMN file of a version back into the dmn folder of a project,
-   * so the project holds the rules that are live.
-   *
-   * @return the written file
-   */
+  /** Writes a version back into the project's dmn folder. */
   public static Path export(String model, int version, Project project) {
+    editableClient();
     String dmn = VersionStore.current().content(model, version);
     Path file = ProjectDmnFiles.find(project, model)
         .map(ProjectDmnFiles.DmnFile::path)
@@ -157,5 +173,11 @@ public final class RuleEngine {
     }
     ProjectDmnFiles.refresh();
     return file;
+  }
+
+  private static RuleEngineClient editableClient() {
+    var client = client();
+    client.requireEditable();
+    return client;
   }
 }

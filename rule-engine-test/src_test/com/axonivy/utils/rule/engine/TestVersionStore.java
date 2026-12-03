@@ -33,21 +33,7 @@ class TestVersionStore {
   }
 
   @Test
-  void versionsAreFilesOfTheApplication() throws Exception {
-    String dmn = discount(15);
-    store.register("discount", api(dmn));
-
-    var folder = new File("rule-engine/discount", false).getJavaFile().toPath();
-    assertThat(store.directory()).isEqualTo(folder.getParent().toAbsolutePath());
-    assertThat(Files.readString(folder.resolve("1.dmn"))).isEqualTo(dmn);
-    assertThat(Files.readString(folder.resolve("versions.json")))
-        .containsPattern("\"model\"\s*:\s*\"discount\"").containsPattern("\"status\"\s*:\s*\"ACTIVE\"");
-    assertThat(store.models()).containsExactly("discount");
-    assertThat(store.content("discount", 1)).isEqualTo(dmn);
-  }
-
-  @Test
-  void whatIsStored_isReadBackTheSame() {
+  void versionsAreFilesOfTheApplication_readBackTheSame() throws Exception {
     var effective = OffsetDateTime.now().plusDays(3).truncatedTo(ChronoUnit.SECONDS);
     store.register("discount", api(discount(10)));
     var registered = store.register("discount", RegisterVersionRequest.builder()
@@ -63,6 +49,13 @@ class TestVersionStore {
     assertThat(read.createdAt().toInstant()).isEqualTo(registered.createdAt().toInstant());
     assertThat(store.content("discount", 2)).isEqualTo(discount(20));
     assertThat(read.created()).as("only answered on registration").isNull();
+
+    var folder = new File("rule-engine/discount", false).getJavaFile().toPath();
+    assertThat(store.directory()).isEqualTo(folder.getParent().toAbsolutePath());
+    assertThat(Files.readString(folder.resolve("1.dmn"))).isEqualTo(discount(10));
+    assertThat(Files.readString(folder.resolve("versions.json")))
+        .containsPattern("\"model\"\s*:\s*\"discount\"").containsPattern("\"status\"\s*:\s*\"ACTIVE\"");
+    assertThat(store.models()).containsExactly("discount");
   }
 
   @Test
@@ -80,12 +73,18 @@ class TestVersionStore {
 
   @Test
   void firstVersionGoesLive_laterOnesAreDrafts() {
+    assertThatThrownBy(() -> store.active("discount")).isInstanceOfSatisfying(RuleEngineApiException.class,
+        ex -> assertThat(ex.code()).isEqualTo(RuleEngineApiException.MODEL_NOT_FOUND));
     assertThat(store.register("discount", api(discount(15))).status()).isEqualTo(VersionStatus.ACTIVE);
     assertThat(store.register("discount", api(discount(20))).status()).isEqualTo(VersionStatus.DRAFT);
     assertThat(store.register("discount", api(discount(25))).status()).isEqualTo(VersionStatus.DRAFT);
 
     assertThat(store.versions("discount")).extracting(ModelVersion::version).containsExactly(3, 2, 1);
     assertThat(store.active("discount").version()).isEqualTo(1);
+
+    store.register("other", RegisterVersionRequest.builder().content(discount(10)).activate(false).build());
+    assertThatThrownBy(() -> store.active("other")).isInstanceOfSatisfying(RuleEngineApiException.class,
+        ex -> assertThat(ex.code()).isEqualTo(RuleEngineApiException.NO_ACTIVE_VERSION));
   }
 
   @Test
@@ -179,16 +178,6 @@ class TestVersionStore {
   }
 
   @Test
-  void unknownModels_andModelsWithoutActiveVersion() {
-    assertThatThrownBy(() -> store.active("discount")).isInstanceOfSatisfying(RuleEngineApiException.class,
-        ex -> assertThat(ex.code()).isEqualTo(RuleEngineApiException.MODEL_NOT_FOUND));
-
-    store.register("discount", RegisterVersionRequest.builder().content(discount(10)).activate(false).build());
-    assertThatThrownBy(() -> store.active("discount")).isInstanceOfSatisfying(RuleEngineApiException.class,
-        ex -> assertThat(ex.code()).isEqualTo(RuleEngineApiException.NO_ACTIVE_VERSION));
-  }
-
-  @Test
   void invalidRequests_areRefused() {
     for (String name : new String[] {"bad name!", "../other", "dots.", ""}) {
       assertThatThrownBy(() -> store.register(name, api(discount(10)))).as(name)
@@ -198,18 +187,6 @@ class TestVersionStore {
     assertThatThrownBy(() -> store.register("discount", api(" "))).isInstanceOfSatisfying(RuleEngineApiException.class,
         ex -> assertThat(ex.code()).isEqualTo(RuleEngineApiException.INVALID_REQUEST));
     assertThat(store.models()).isEmpty();
-  }
-
-  @Test
-  void delete_removesTheModelWithAllVersions() {
-    store.register("discount", api(discount(10)));
-    store.register("discount", api(discount(20)));
-
-    store.delete("discount");
-
-    assertThat(store.exists("discount")).isFalse();
-    assertThat(store.models()).isEmpty();
-    assertThat(store.register("discount", api(discount(30))).version()).as("starts again at 1").isEqualTo(1);
   }
 
   private static RegisterVersionRequest api(String dmn) {

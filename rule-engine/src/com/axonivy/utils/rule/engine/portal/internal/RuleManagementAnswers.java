@@ -14,13 +14,13 @@ import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.DmnFile;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
 import com.axonivy.utils.rule.engine.portal.RuleManagementAnswer;
 import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 
 import ch.ivyteam.ivy.environment.Ivy;
 
-/** The answers of {@link RuleManagement}, made of JDK types only: the Portal reads them without the rule engine. */
 public final class RuleManagementAnswers {
 
   private interface Logs {
@@ -29,12 +29,13 @@ public final class RuleManagementAnswers {
 
   private RuleManagementAnswers() {}
 
-  /** @return the result of the call, or the error it failed with */
   public static RuleManagementAnswer answer(Supplier<Object> call) {
     try {
       return new RuleManagementAnswer(call.get(), null);
     } catch (RuleEngineTimeoutException ex) {
       return failure(RuleManagement.TIMEOUT, ex.getMessage(), List.of());
+    } catch (RuleEngineUnreachableException ex) {
+      return failure(RuleManagement.UNREACHABLE, ex.getMessage(), List.of());
     } catch (RuleEngineApiException ex) {
       return failure(ex.code(), ex.getMessage(), ex.details().stream().map(RuleManagementAnswers::text).toList());
     } catch (IllegalStateException ex) {
@@ -46,10 +47,6 @@ public final class RuleManagementAnswers {
     }
   }
 
-  /**
-   * @param activeVersion null if no version is active
-   * @param pending a version the application brought that is not live
-   */
   public static Map<String, Object> storedModel(String name, List<ModelVersion> versions, Integer activeVersion,
       DmnModelInfo shownInfo, Optional<ModelVersion> pending) {
     var model = new LinkedHashMap<String, Object>();
@@ -99,11 +96,6 @@ public final class RuleManagementAnswers {
     return validation;
   }
 
-  /**
-   * @return model, version, status, source, author, description, createdAt, effectiveDate (live from; in the
-   *         future if the activation is planned), activatedBy, previousVersion and created. Times are ISO-8601 texts,
-   *         enums their names.
-   */
   public static Map<String, Object> version(ModelVersion version) {
     var map = new LinkedHashMap<String, Object>();
     map.put("model", version.model());
@@ -120,7 +112,6 @@ public final class RuleManagementAnswers {
     return map;
   }
 
-  /** @param fieldChanges why the version cannot go live, see {@link com.axonivy.utils.rule.engine.dmn.FieldChanges} */
   public static Map<String, Object> version(ModelVersion version, List<String> fieldChanges) {
     var map = version(version);
     map.put("fieldChanges", fieldChanges);

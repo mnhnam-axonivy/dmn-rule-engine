@@ -1,10 +1,6 @@
 /*
- * The dialog RuleEditor: the DMN editor of Apache KIE (window.DmnEditor, from dmn-editor-standalone-<version>) for one
- * rule. The model goes in and out through the hidden field .rule-editor-dmn: the dialog fills it when it starts, this
- * script fills it before a check or a save.
- *
- * In an iframe, the page tells its parent when a version is saved and when the editor closes, with a message
- * { type: 'axonivy-rule-editor', event: 'saved' | 'closed', model } to the same origin.
+ * The KIE DMN editor of the dialog RuleEditor. The DMN goes in and out through the hidden field .rule-editor-dmn.
+ * In an iframe, it posts { type: 'axonivy-rule-editor', event: 'saved' | 'closed', model } to its parent.
  */
 var RuleEditor = (function () {
   'use strict';
@@ -30,20 +26,20 @@ var RuleEditor = (function () {
     var container = part('rule-editor-container');
     var source = part('rule-editor-dmn');
     if (!container || !source) {
-      render(); // nothing to edit: the dialog shows why
+      render(); // nothing to edit: the dialog says why
       return;
     }
     if (!window.DmnEditor) {
       problem(text('not-loaded'));
       return;
     }
-    // the frame of the editor says when it is ready; should it not, go on anyway
+    // in case the editor frame never reports ready
     state.fallback = setTimeout(markReady, READY_FALLBACK_MS);
     state.editor = window.DmnEditor.open({
       container: container,
       initialContent: Promise.resolve(source.value),
       initialFileNormalizedPosixPathRelativeToTheWorkspaceRoot: (root().getAttribute('data-model') || 'model') + '.dmn',
-      readOnly: false,
+      readOnly: root().getAttribute('data-read-only') === 'true',
       onError: function () {
         problem(text('cannot-open'));
       }
@@ -63,14 +59,12 @@ var RuleEditor = (function () {
     }
   }
 
-  /** Lets the DMN engine check what the editor holds. */
   function check() {
     withContent(function () {
       window.ruleEditorCheck();
     });
   }
 
-  /** Stores what the editor holds as a new version, live or as draft. */
   function save(activate) {
     withContent(function () {
       window.ruleEditorSave([{ name: 'activate', value: activate ? 'true' : 'false' }]);
@@ -92,7 +86,7 @@ var RuleEditor = (function () {
     });
   }
 
-  /** oncomplete of a check or a save: the updated messages say whether a version was stored */
+  /** oncomplete of check and save */
   function done() {
     var notices = document.querySelector('[id$=":notices"]');
     var saved = notices && notices.getAttribute('data-saved') === 'true';
@@ -105,7 +99,6 @@ var RuleEditor = (function () {
     render();
   }
 
-  /** Ends the dialog; asks first if there are unsaved changes. */
   function close() {
     if (state.dirty && !window.confirm(text('leave'))) {
       return;
@@ -174,7 +167,7 @@ var RuleEditor = (function () {
     save: save,
     done: done,
     close: close,
-    /** for tests: the KIE editor, and whether it is ready */
+    // for tests
     editor: function () {
       return state.editor;
     },

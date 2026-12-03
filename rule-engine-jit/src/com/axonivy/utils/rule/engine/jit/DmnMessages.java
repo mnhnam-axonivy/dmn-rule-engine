@@ -1,4 +1,4 @@
-package com.axonivy.utils.rule.engine.engine.internal;
+package com.axonivy.utils.rule.engine.jit;
 
 import java.util.List;
 
@@ -7,7 +7,6 @@ import org.kie.dmn.api.core.DMNMessage;
 
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 
-/** The findings of the DMN engine as {@link Message}s, in words a reader understands. */
 public final class DmnMessages {
 
   private interface EngineTexts {
@@ -22,7 +21,7 @@ public final class DmnMessages {
     return messages.stream().map(DmnMessages::message).distinct().toList();
   }
 
-  /** @return the text without the prefix of the engine, and without its "null" for the file of a call */
+  /** Strips the engine's prefix and its "null" file name. */
   public static String readable(String text) {
     if (text == null) {
       return "";
