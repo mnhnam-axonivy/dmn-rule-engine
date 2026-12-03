@@ -8,24 +8,27 @@ import java.util.Map;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.mapping.DmnType;
+import com.axonivy.utils.rule.engine.mapping.MappedType;
 
 /**
- * The inputs and results of a model whose types this version does not map, see {@link DmnType}: a date, a structure,
- * a list and so on, also no type at all and Any. Such a model is not stored, and no Business Rule Task evaluates it.
+ * The inputs and results of a model whose types this version does not map, see {@link DmnType} and
+ * {@link MappedType}: a duration, a function and so on, also no type at all and Any, also as a component of a
+ * structure or as the element of a list. Such a model is not stored, and no Business Rule Task evaluates it.
  */
 public final class UnsupportedTypes {
 
   private interface Findings {
     String INPUT = "the input '%s' %s";
     String OUTPUT = "the output '%s' of the decision '%s' %s";
-    String TYPE = "has the type %s";
-    String NO_TYPE = "has no type";
   }
 
   private interface Summaries {
     String SUMMARY = "%s uses types that are not supported: %s. Supported are " + DmnType.DMN_NAMES + ".";
     String THE_MODEL = "The model '%s'";
   }
+
+  /** The type of an input that the model does not declare. */
+  private static final MappedType NO_TYPE = new MappedType.Other(null);
 
   private UnsupportedTypes() {}
 
@@ -40,18 +43,15 @@ public final class UnsupportedTypes {
    */
   public static List<String> of(DmnModelInfo info, Collection<String> inputs, Collection<DmnModelInfo.Decision> decisions) {
     var findings = new ArrayList<String>();
-    Map<String, String> inputTypes = info.inputTypes();
+    Map<String, MappedType> inputTypes = info.inputMappedTypes();
     for (String input : inputs) {
-      String type = inputTypes.get(input);
-      if (DmnType.ofDmn(type).isEmpty()) {
-        findings.add(Findings.INPUT.formatted(input, described(type)));
-      }
+      inputTypes.getOrDefault(input, NO_TYPE).unsupported()
+          .ifPresent(why -> findings.add(Findings.INPUT.formatted(input, why)));
     }
     for (var decision : decisions) {
       for (var output : decision.outputs()) {
-        if (DmnType.ofDmn(output.type()).isEmpty()) {
-          findings.add(Findings.OUTPUT.formatted(output.name(), decision.name(), described(output.type())));
-        }
+        output.mappedType().unsupported()
+            .ifPresent(why -> findings.add(Findings.OUTPUT.formatted(output.name(), decision.name(), why)));
       }
     }
     return findings;
@@ -76,9 +76,5 @@ public final class UnsupportedTypes {
    */
   public static String summary(String what, List<String> findings) {
     return Summaries.SUMMARY.formatted(what, String.join("; ", findings));
-  }
-
-  private static String described(String type) {
-    return type == null ? Findings.NO_TYPE : Findings.TYPE.formatted(type);
   }
 }

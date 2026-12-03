@@ -1,5 +1,9 @@
 import { XMLValidator } from 'fast-xml-parser';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { expect, test } from 'vitest';
+import { projectDataClasses } from '../data-classes/project-data-classes';
+import { ruleDmn } from '../page/page-data';
 import { type DmnField, type DmnObject, type DmnRule, generateDmn, generateTemplate } from './dmn-generator';
 import { decisionName } from './dmn-names';
 
@@ -116,13 +120,21 @@ test('the template reads a text and gives a text', () => {
 });
 
 test('the files that RuleEngineJitTest of rule-engine-test runs in the DMN engine', async () => {
-  const generated = generateDmn({
-    ...rule('com.acme.Invoice', 'com.acme.Discount'),
-    model: 'generated-rule',
-    description: 'An invoice in, a discount out.'
-  });
-  await expect(generated).toMatchFileSnapshot('./fixtures/generated-rule.dmn');
-  await expect(generateTemplate('template-rule')).toMatchFileSnapshot('./fixtures/template-rule.dmn');
+  // New DMN Rule on the data classes of rule-engine-test, as the page writes it: every type the connector maps
+  const repository = fileURLToPath(new URL('../../../../', import.meta.url));
+  const ivyProjects = ['rule-engine', 'rule-engine-demo', 'rule-engine-editor', 'rule-engine-test'].map(project =>
+    path.join(repository, project)
+  );
+  const dataClasses = await projectDataClasses(path.join(repository, 'rule-engine-test'), ivyProjects);
+  const generated = ruleDmn(
+    'generated-rule',
+    'com.axonivy.utils.rule.engine.test.TestData',
+    'com.axonivy.utils.rule.engine.test.Recommendation',
+    dataClasses
+  );
+  expect(generated.withoutFields).toBeUndefined();
+  await expect(generated.dmn).toMatchFileSnapshot('../../test/fixtures/generated-rule.dmn');
+  await expect(generateTemplate('template-rule')).toMatchFileSnapshot('../../test/fixtures/template-rule.dmn');
 });
 
 test('the file is well-formed, every reference points to an element of it, every type is defined once', () => {

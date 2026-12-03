@@ -22,6 +22,8 @@ import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo.Decision;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo.Input;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo.Output;
+import com.axonivy.utils.rule.engine.mapping.DmnType;
+import com.axonivy.utils.rule.engine.mapping.MappedType;
 
 /** Reads the decisions and inputs of a .dmn file with the XML parser of the JDK. */
 public final class DmnModelParser {
@@ -56,31 +58,85 @@ public final class DmnModelParser {
   /** The hit policies of a decision table that give every matching rule: its result is a list. */
   private static final Set<String> HIT_POLICIES_OF_A_LIST = Set.of("COLLECT", "RULE ORDER", "OUTPUT ORDER");
 
-  private interface Types {
-    String LIST_OF = "list of ";
-    String STRUCTURE = "structure";
-    String LIST_OF_ROWS = LIST_OF + STRUCTURE;
-    String ANY = "Any";
-  }
-
   private interface Errors {
     String NOT_DMN = "Not a DMN file: the root element is <%s>";
     String UNREADABLE = "Not a readable DMN file: %s";
   }
 
-  /** Item definitions refer to each other: a cycle is cut here. */
-  private static final int MAX_TYPE_DEPTH = 8;
-
   private record Requirements(List<String> inputIds, List<String> decisionIds) {}
+
+  /**
+   * The types of a file: a FEEL type as it is (<code>number</code>, <code>date and time</code>), an item definition
+   * resolved to what it stands for (<code>tSupplierRating</code> → <code>string</code>), with the components of a
+   * structure and the elements of a collection. Each item definition is read once: a structure may contain itself.
+   */
+  private static final class TypeReader {
+
+    private final Map<String, Element> itemDefinitions;
+    private final Map<String, MappedType> read = new HashMap<>();
+
+    TypeReader(Map<String, Element> itemDefinitions) {
+      this.itemDefinitions = itemDefinitions;
+    }
+
+    MappedType of(String typeRef) {
+      if (typeRef == null || typeRef.isBlank()) {
+        return new MappedType.Other(null);
+      }
+      String name = typeRef.strip();
+      int prefixEnd = name.indexOf(':');
+      if (prefixEnd > 0 && !itemDefinitions.containsKey(name)) {
+        name = name.substring(prefixEnd + 1); // feel:string, or a type of a namespace of the file
+      }
+      Element item = itemDefinitions.get(name);
+      if (item == null) {
+        String feelType = name;
+        return DmnType.ofDmn(feelType).<MappedType>map(MappedType.Value::new)
+            .orElseGet(() -> new MappedType.Other(feelType));
+      }
+      MappedType known = read.get(name);
+      return known != null ? known : definition(item, name);
+    }
+
+    /**
+     * @param item an item definition, or an item component of a structure
+     * @param name the name of the item definition; null for a component
+     */
+    private MappedType definition(Element item, String name) {
+      boolean collection = "true".equals(item.getAttribute(Attributes.IS_COLLECTION));
+      List<Element> components = childrenNamed(item, Elements.ITEM_COMPONENT);
+      if (!components.isEmpty()) {
+        var structure = new MappedType.Structure(name);
+        MappedType type = collection ? new MappedType.ListOf(structure) : structure;
+        remember(name, type); // before its components: one of them may be the structure itself
+        components.forEach(component -> structure.addComponent(component.getAttribute(Attributes.NAME),
+            definition(component, null)));
+        return type;
+      }
+      remember(name, new MappedType.Other(name)); // a definition that refers to itself stands for nothing
+      MappedType base = childrenNamed(item, Elements.TYPE_REF).stream().findFirst()
+          .map(typeRef -> of(typeRef.getTextContent()))
+          .orElseGet(() -> new MappedType.Other(name));
+      MappedType type = collection ? new MappedType.ListOf(base) : base;
+      remember(name, type);
+      return type;
+    }
+
+    private void remember(String name, MappedType type) {
+      if (name != null) {
+        read.put(name, type);
+      }
+    }
+  }
 
   private DmnModelParser() {}
 
   /** @throws IllegalArgumentException if the content is not a DMN file */
   public static DmnModelInfo parse(String xml) {
     Element definitions = definitions(xml);
-    Map<String, Element> itemDefinitions = itemDefinitions(definitions);
-    List<Input> inputs = inputs(definitions, itemDefinitions);
-    List<Decision> decisions = decisions(definitions, itemDefinitions, inputs);
+    var types = new TypeReader(itemDefinitions(definitions));
+    List<Input> inputs = inputs(definitions, types);
+    List<Decision> decisions = decisions(definitions, types, inputs);
     return new DmnModelInfo(definitions.getAttribute(Attributes.NAME), definitions.getAttribute(Attributes.NAMESPACE),
         inputs, decisions);
   }
@@ -92,17 +148,17 @@ public final class DmnModelParser {
     return itemDefinitions;
   }
 
-  private static List<Input> inputs(Element definitions, Map<String, Element> itemDefinitions) {
+  private static List<Input> inputs(Element definitions, TypeReader types) {
     return childrenNamed(definitions, Elements.INPUT_DATA).stream()
         .map(input -> {
           String typeRef = variableType(input);
           return new Input(input.getAttribute(Attributes.ID), input.getAttribute(Attributes.NAME), typeRef,
-              typeLabel(typeRef, itemDefinitions, 0));
+              types.of(typeRef));
         })
         .toList();
   }
 
-  private static List<Decision> decisions(Element definitions, Map<String, Element> itemDefinitions, List<Input> inputs) {
+  private static List<Decision> decisions(Element definitions, TypeReader types, List<Input> inputs) {
     List<Element> decisionElements = childrenNamed(definitions, Elements.DECISION);
     var requirementsById = new HashMap<String, Requirements>();
     decisionElements.forEach(decision -> requirementsById.put(decision.getAttribute(Attributes.ID), requirements(decision)));
@@ -114,7 +170,7 @@ public final class DmnModelParser {
           collectInputs(decision.getAttribute(Attributes.ID), requirementsById, inputIds, new LinkedHashSet<>());
           List<String> requiredInputs = inputIds.stream().map(inputNamesById::get).filter(Objects::nonNull).toList();
           return new Decision(decision.getAttribute(Attributes.ID), decision.getAttribute(Attributes.NAME),
-              variableType(decision), requiredInputs, outputs(decision, itemDefinitions));
+              variableType(decision), requiredInputs, outputs(decision, types));
         })
         .toList();
   }
@@ -124,31 +180,44 @@ public final class DmnModelParser {
    * structure it gives, named like the columns. A table that gives every matching rule gives one result too: a list,
    * of its rows or of the values of its one column.
    */
-  private static List<Output> outputs(Element decision, Map<String, Element> itemDefinitions) {
+  private static List<Output> outputs(Element decision, TypeReader types) {
     String name = decision.getAttribute(Attributes.NAME);
     String typeRef = variableType(decision);
     for (Element table : childrenNamed(decision, Elements.DECISION_TABLE)) {
       List<Element> columns = childrenNamed(table, Elements.OUTPUT);
       boolean everyRule = givesEveryRule(table);
       if (columns.size() > 1) {
-        return everyRule ? List.of(new Output(name, Types.LIST_OF_ROWS)) : columnOutputs(columns, itemDefinitions);
+        var row = row(columns, types, types.of(typeRef));
+        return everyRule ? List.of(new Output(name, new MappedType.ListOf(row)))
+            : row.components().entrySet().stream().map(column -> new Output(column.getKey(), column.getValue())).toList();
       }
       if (typeRef == null && columns.size() == 1) {
         typeRef = columns.get(0).getAttribute(Attributes.TYPE_REF);
       }
       if (everyRule) {
-        return List.of(new Output(name, listOf(typeLabel(typeRef, itemDefinitions, 0))));
+        return List.of(new Output(name, listOf(types.of(typeRef))));
       }
     }
-    return List.of(new Output(name, typeLabel(typeRef, itemDefinitions, 0)));
+    return List.of(new Output(name, types.of(typeRef)));
   }
 
-  private static List<Output> columnOutputs(List<Element> columns, Map<String, Element> itemDefinitions) {
-    return columns.stream()
-        .map(column -> new Output(
-            column.hasAttribute(Attributes.NAME) ? column.getAttribute(Attributes.NAME) : column.getAttribute(Attributes.LABEL),
-            typeLabel(column.getAttribute(Attributes.TYPE_REF), itemDefinitions, 0)))
-        .toList();
+  /**
+   * The row of a table with several output columns: a structure with a component per column. A column without a type
+   * has the type of the component of the same name of the type of its decision, if it has one.
+   */
+  private static MappedType.Structure row(List<Element> columns, TypeReader types, MappedType decisionType) {
+    var row = new MappedType.Structure(null);
+    for (Element column : columns) {
+      String name = column.hasAttribute(Attributes.NAME) ? column.getAttribute(Attributes.NAME)
+          : column.getAttribute(Attributes.LABEL);
+      MappedType type = types.of(column.getAttribute(Attributes.TYPE_REF));
+      if (type instanceof MappedType.Other other && other.name() == null
+          && decisionType instanceof MappedType.Structure structure && structure.components().containsKey(name)) {
+        type = structure.components().get(name);
+      }
+      row.addComponent(name, type);
+    }
+    return row;
   }
 
   /** @return whether the table gives a list: every matching rule, not aggregated to one value like their sum */
@@ -158,43 +227,8 @@ public final class DmnModelParser {
   }
 
   /** @return the type of a list of that type; the type itself if the file declares the list already */
-  private static String listOf(String type) {
-    if (type != null && type.startsWith(Types.LIST_OF)) {
-      return type;
-    }
-    return Types.LIST_OF + (type == null ? Types.ANY : type);
-  }
-
-  /**
-   * A type for a reader: a FEEL type as it is (<code>number</code>, <code>date and time</code>), an item definition
-   * resolved to what it stands for (<code>tSupplierRating</code> → <code>string</code>), a structure as
-   * <code>structure</code>, a collection as <code>list of …</code>.
-   */
-  private static String typeLabel(String typeRef, Map<String, Element> itemDefinitions, int depth) {
-    if (typeRef == null || typeRef.isBlank()) {
-      return null;
-    }
-    String name = typeRef.strip();
-    int prefixEnd = name.indexOf(':');
-    if (prefixEnd > 0 && !itemDefinitions.containsKey(name)) {
-      name = name.substring(prefixEnd + 1); // feel:string, or a type of a namespace of the file
-    }
-    Element item = itemDefinitions.get(name);
-    if (item == null || depth > MAX_TYPE_DEPTH) {
-      return name;
-    }
-    String baseType = name;
-    for (Element child : children(item)) {
-      if (Elements.TYPE_REF.equals(child.getLocalName())) {
-        baseType = typeLabel(child.getTextContent(), itemDefinitions, depth + 1);
-        break;
-      }
-      if (Elements.ITEM_COMPONENT.equals(child.getLocalName())) {
-        baseType = Types.STRUCTURE;
-        break;
-      }
-    }
-    return "true".equals(item.getAttribute(Attributes.IS_COLLECTION)) ? Types.LIST_OF + baseType : baseType;
+  private static MappedType listOf(MappedType type) {
+    return type instanceof MappedType.ListOf ? type : new MappedType.ListOf(type);
   }
 
   private static Requirements requirements(Element decision) {

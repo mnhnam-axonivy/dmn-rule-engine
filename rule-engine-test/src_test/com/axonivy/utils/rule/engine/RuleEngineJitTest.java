@@ -21,6 +21,7 @@ import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
+import com.axonivy.utils.rule.engine.test.Recommendation;
 import com.axonivy.utils.rule.engine.test.TestData;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 import com.axonivy.utils.rule.engine.version.ModelDeployer;
@@ -34,6 +35,7 @@ import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.bpm.engine.client.BpmClient;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.environment.AppFixture;
+import ch.ivyteam.ivy.scripting.objects.Date;
 
 /**
  * End to end with the real DMN engine, the Kogito JIT executor: Ivy process, Business Rule Task and the versions in the
@@ -116,26 +118,44 @@ class RuleEngineJitTest {
    */
   private static String newDmnRuleFile(String name) throws IOException {
     return Files.readString(Project.current().directory().getParent()
-        .resolve("rule-engine-vscode/extension/src/dmn/fixtures").resolve(name));
+        .resolve("rule-engine-vscode/extension/test/fixtures").resolve(name));
   }
 
   /**
-   * The table of New DMN Rule from data classes: an invoice with a nested data class, lists and a date in, a discount
-   * with four fields out. The DMN engine finds no error and evaluates its placeholder rule. The connector does not
-   * store it yet: it maps texts, numbers and truth values only, see DmnType.
+   * The table New DMN Rule writes from the data classes TestData and Recommendation, with a rule that reads a value of
+   * every type instead of its placeholder: a date, a date and time, a time, nested data classes and lists. The DMN
+   * engine finds no error; the Business Rule Task gives it the process data as the one input of the model and fills
+   * in.recommendation with the columns of its result.
    */
   @Test
-  @SuppressWarnings("unchecked")
-  void generatedDmn_isValidAndRunsInTheDmnEngine() throws IOException {
-    String dmn = newDmnRuleFile("generated-rule.dmn");
+  void generatedDmn_runsInTheBusinessRuleTask(BpmClient client) throws IOException {
+    String generated = newDmnRuleFile("generated-rule.dmn");
+    String dmn = withOutput(withOutput(withOutput(generated,
+        1, "testData.customer.name + \", \" + testData.customer.address.city + \", \" + string(count(testData.customer.tags))"
+            + " + \" tags, \" + testData.positions[2].city + \", opens \" + string(testData.openingTime)"),
+        2, "testData.amount + count(testData.labels) + (if testData.customer.vip then 0.5 else 0)"),
+        3, "date(testData.orderedAt) + duration(\"P30D\")")
+        .replaceFirst("(<inputEntry id=\"_rule_input_13\">\\s*<text>)-(</text>)", "$1&gt;= date(&quot;2026-12-01&quot;)$2");
+    assertThat(dmn).as("the rule of the test, in the place of the placeholder").doesNotContain("<text>null</text>")
+        .contains("&gt;= date(&quot;2026-12-01&quot;)").isNotEqualTo(generated);
     assertThat(RuleEngine.client().validate(dmn).messages()).extracting(Message::severity).doesNotContain(Message.ERROR);
+    ModelDeployer.register(RuleEngine.client(), VersionStore.current(), "generated-rule",
+        RegisterVersionRequest.builder().content(dmn).source(VersionSource.API).build());
 
-    var invoice = Map.<String, Object>of("customerTier", "Gold", "orderAmount", 1500, "customer", Map.of("tier", "Gold"),
-        "lines", List.of(Map.of("amount", 1500)), "tags", List.of("new"));
-    var decision = RuleEngine.client().evaluate(dmn, Map.of("invoice", invoice)).decision("generated_rule").orElseThrow();
-    assertThat(decision.succeeded()).as("%s", decision.messages()).isTrue();
-    assertThat((Map<String, Object>) decision.result()).as("the placeholder rule").containsEntry("percent", 0)
-        .containsEntry("reason", "");
+    TestData result = TestBusinessRuleTask.run(client, "generatedRule", TestBusinessRuleTask.typedData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    Recommendation recommendation = result.getRecommendation();
+    assertThat(recommendation.getProduct()).isEqualTo("Jane Doe, Zug, 2 tags, Bern, opens 08:00:00");
+    assertThat(recommendation.getScore()).as("1500 + one label + 0.5 for a VIP").isEqualTo(1501.5);
+    assertThat(recommendation.getValidUntil()).as("30 days after the day of in.orderedAt").isEqualTo(new Date(2027, 1, 14));
+  }
+
+  /** @return the file with the expression as the output entry of that column of its one rule */
+  private static String withOutput(String dmn, int column, String expression) {
+    String escaped = expression.replace("&", "&amp;").replace("\"", "&quot;").replace(">", "&gt;");
+    return dmn.replaceFirst("(<outputEntry id=\"_rule_output_" + column + "\">\\s*<text>)[^<]*(</text>)",
+        "$1" + java.util.regex.Matcher.quoteReplacement(escaped) + "$2");
   }
 
   /** The default table of New DMN Rule, a text in and a text out: the connector stores it and evaluates it. */

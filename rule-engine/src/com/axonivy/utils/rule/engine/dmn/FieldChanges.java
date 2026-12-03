@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.axonivy.utils.rule.engine.mapping.MappedType;
+
 /**
  * What a version changes in the fields that processes map: the decisions, the inputs each one needs and the results
  * each one gives, with their types, and a new input of the model that no decision needs yet. The rules of a decision table, its conditions and their results, are no fields: a
@@ -80,15 +82,20 @@ public final class FieldChanges {
 
   private static Map<String, Fields> fieldsOf(DmnModelInfo info) {
     var fields = new LinkedHashMap<String, Fields>();
-    Map<String, String> types = info.inputTypes();
+    Map<String, MappedType> types = info.inputMappedTypes();
     for (var decision : info.decisions()) {
       var inputs = new LinkedHashMap<String, String>();
-      decision.requiredInputs().forEach(input -> inputs.put(input, types.get(input)));
+      decision.requiredInputs().forEach(input -> inputs.put(input, signature(types.get(input))));
       var outputs = new LinkedHashMap<String, String>();
-      decision.outputs().forEach(output -> outputs.put(output.name(), output.type()));
+      decision.outputs().forEach(output -> outputs.put(output.name(), signature(output.mappedType())));
       fields.put(decision.name(), new Fields(inputs, outputs));
     }
     return fields;
+  }
+
+  /** @return the type with the types of its components: a changed component of a structure is a changed field too */
+  private static String signature(MappedType type) {
+    return type == null || type.label() == null ? null : type.signature();
   }
 
   private static String described(String type) {

@@ -60,9 +60,10 @@ Designer serves it too. To upgrade, put the file of the new release (`npm pack
 | `mvn verify` | The tests of the connector (versions and their life cycle in the file area, Business Rule Task, evaluation of a version, Portal bridge, bundled editor) with a mocked DMN engine, and `RuleEngineJitTest`: the demo invoice and the test processes with the real DMN engine, including a rule changed and an input added as in the Portal, and the files New DMN Rule writes. |
 | `pnpm run check` in `rule-engine-vscode` | The VS Code extension, with Node.js 24 and pnpm: type check, lint, format check, tests and the check of the texts. `pnpm run package` builds its `.vsix`. |
 
-`RuleEngineJitTest` reads the files of the generator of the extension from
-`rule-engine-vscode/extension/src/dmn/fixtures`; its test `dmn-generator.test.ts` writes them. After a change of the
-generator, run its tests, then `mvn verify`.
+`RuleEngineJitTest` and `TestBusinessRuleTask` read the files of the generator of the extension from
+`rule-engine-vscode/extension/test/fixtures`; its test `dmn-generator.test.ts` writes them, `generated-rule.dmn` from
+the data classes `TestData` and `Recommendation` of `rule-engine-test`. After a change of the generator or of these
+data classes, run its tests, then `mvn verify`.
 
 CI: `.github/workflows/ci.yml` builds the Ivy projects with the shared build of the Axon Ivy Market,
 `.github/workflows/vscode.yml` checks and packages the extension when `rule-engine-vscode` changes.
@@ -207,6 +208,12 @@ The Portal side is not in this repository: it was built on the Axon Ivy Portal 1
   each result fills the field chosen for it. An input without process data stops the element, a result without a
   field is not written. An element that maps nothing of its decision, e.g. one saved before the mask had a mapping,
   finds the fields by name as before, and the Runtime Log says so.
+- **Types**: texts, numbers, truth values, dates and times, structures and lists, as New DMN Rule writes them
+  (`mapping.DmnType`, `mapping.MappedType`). The parser reads the type of every input and result into a tree of its
+  item definitions. An input follows that tree: a data class gives the components of its structure and nothing else,
+  dates and times go as ISO texts local to the time zone of the engine, as the DMN engine of the Kogito JIT executor
+  takes them in JSON. A result follows the type of its field: a structure fills a new object of its data class, a list
+  a List of Ivy. Durations, enums, no type and `Any` are refused.
 - **Model names**: the name of a model is the file name of the `.dmn` file.
 - **Packed projects**: an engine keeps a deployed project as its `.iar`; `Project.directory()` is then that file.
   `ProjectDmnFiles` reads the `.dmn` files from it as a zip (under `META-INF/ivy`), so the Business Rule Task and

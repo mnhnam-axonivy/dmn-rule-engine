@@ -13,9 +13,10 @@ import ch.ivyteam.ivy.process.program.ui.ProgramWidget;
  * <p>The inscription API builds the mask without the configuration of the element, so the groups Input and Output
  * hold the fields of every choice of the dropdown. Their keys name the choice they belong to (see {@link Conf}): the
  * inscription view of the Designer shows the fields of the first selected decision only, as a mapping table.</p>
- * <p>The types are a text, a number and a truth value, see {@link com.axonivy.utils.rule.engine.mapping.DmnType}. An
- * input or a result of another type says so in its tooltip, and its decision in the dropdown: the Business Rule Task
- * does not evaluate it.</p>
+ * <p>The types are texts, numbers, truth values, dates and times, structures and lists, see
+ * {@link com.axonivy.utils.rule.engine.mapping.DmnType}. The field of a text, a number or a truth value requires
+ * process data of its type. An input or a result of another type, e.g. a duration, says so in its tooltip, and its
+ * decision in the dropdown: the Business Rule Task does not evaluate it.</p>
  */
 public class RuleTaskEditor {
 

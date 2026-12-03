@@ -189,24 +189,24 @@ class TestRuleManagement {
   }
 
   /**
-   * The inputs and results of a model are texts, numbers and truth values. A model with a date, here the file
-   * invoice-approval.dmn of the project, is not valid and is not stored.
+   * The inputs and results of a model are texts, numbers, truth values, dates and times, structures and lists. A
+   * model with a duration, here the file invoice-approval.dmn of the project, is not valid and is not stored.
    */
   @Test
   void modelWithATypeThatIsNotSupported_isNotValid_andNotStored() {
     String dmn = ProjectDmnFiles.load(ProjectDmnFiles.find(Project.current(), "invoice-approval").orElseThrow()).content();
-    String date = "the input 'invoiceDate' has the type date";
+    String duration = "the input 'paymentTerm' has the type days and time duration";
 
     Map<String, Object> validation = (Map<String, Object>) RuleManagement.validate(dmn).result();
     Map<String, Object> error = RuleManagement.save("invoice-approval", dmn, "admin", "with a due date", true).error();
 
     assertThat(validation).containsEntry("valid", false);
     assertThat((List<String>) validation.get("messages")).singleElement().asString()
-        .startsWith("ERROR: The model uses types that are not supported").contains(date)
-        .endsWith("Supported are string, number and boolean.");
+        .startsWith("ERROR: The model uses types that are not supported").contains(duration)
+        .endsWith("Supported are string, number, boolean, date, time, date and time, structures and lists.");
     assertThat(error).containsEntry("code", "UNSUPPORTED_TYPE");
     assertThat((String) error.get("message")).startsWith("The model 'invoice-approval' uses types that are not supported");
-    assertThat((List<String>) error.get("details")).contains("ERROR: " + date);
+    assertThat((List<String>) error.get("details")).contains("ERROR: " + duration);
     assertThat(VersionStore.current().exists("invoice-approval")).isFalse();
   }
 

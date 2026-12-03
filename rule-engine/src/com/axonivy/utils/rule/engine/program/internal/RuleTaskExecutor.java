@@ -32,8 +32,9 @@ import ch.ivyteam.ivy.process.program.exec.ProgramContext;
  * that maps nothing of its decision, e.g. one saved before its mask had a mapping, finds the fields by name as before
  * (see {@link NameMapping}). The versions are stored in the file area of the application; a changed .dmn file of the
  * project is stored as a new version first.
- * <p>Inputs and results are texts, numbers and truth values, see {@link com.axonivy.utils.rule.engine.mapping.DmnType}. A decision with another type is not
- * evaluated, and process data of another type is not mapped: both are a mapping error.</p>
+ * <p>Inputs and results are texts, numbers, truth values, dates and times, data classes and lists, see
+ * {@link com.axonivy.utils.rule.engine.mapping.DmnType}. A decision with another type, e.g. a duration, is not
+ * evaluated, and process data of another type than its input is not mapped: both are a mapping error.</p>
  */
 public class RuleTaskExecutor {
 
@@ -94,8 +95,9 @@ public class RuleTaskExecutor {
     if (byName) {
       Ivy.log().warn(Logs.BY_NAME.formatted(element.name(), selection.described()));
     }
-    var input = byName ? NameMapping.input(inputs, data, selection.described(), element.name())
-        : inputMapping.read(inputs, info.inputTypes(), data);
+    var types = info.inputMappedTypes();
+    var input = byName ? NameMapping.input(inputs, types, data, selection.described(), element.name())
+        : inputMapping.read(inputs, types, data);
     EvaluateResponse response = Evaluator.evaluate(client, store, active, request(selection, input));
     if (data.type() != null) {
       var results = selectedResults(response, selection);

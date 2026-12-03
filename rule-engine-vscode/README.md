@@ -35,4 +35,4 @@ Node.js 24 and pnpm, in this folder: the extension and its page are a pnpm works
 
 **Run Extension** in VS Code (F5), with the root of the repository open, starts a window with this extension and the installed Designer.
 
-`extension/src/dmn/fixtures` holds files of the generator that `RuleEngineJitTest` of `rule-engine-test` runs in the DMN engine of the connector. `dmn-generator.test.ts` writes them when they are missing and fails when the generator writes something else: delete them, or run `pnpm exec vitest run -u` in `extension`, to write them again.
+`extension/test/fixtures` holds files of the generator that `RuleEngineJitTest` of `rule-engine-test` runs in the DMN engine of the connector. `dmn-generator.test.ts` writes them when they are missing and fails when the generator writes something else: delete them, or run `pnpm exec vitest run -u` in `extension`, to write them again.

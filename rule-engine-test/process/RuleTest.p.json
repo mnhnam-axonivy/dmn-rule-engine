@@ -1379,6 +1379,262 @@
           "y": 1440
         }
       }
+    },
+    {
+      "id": "s12",
+      "type": "CallSubStart",
+      "name": "generatedRule(TestData)",
+      "config": {
+        "signature": "generatedRule",
+        "input": {
+          "params": [
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": ""
+            }
+          ],
+          "map": {
+            "out": "param.data"
+          }
+        },
+        "result": {
+          "params": [
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": ""
+            }
+          ],
+          "map": {
+            "result.data": "in"
+          }
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 96,
+          "y": 1568
+        }
+      },
+      "connect": [
+        {
+          "id": "c12a",
+          "to": "b12"
+        }
+      ]
+    },
+    {
+      "id": "b12",
+      "type": "ProgramInterface",
+      "name": [
+        "Business Rule Task",
+        "generatedRule"
+      ],
+      "config": {
+        "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
+        "userConfig": {
+          "decision": "generated-rule#generated_rule",
+          "decision[generated-rule#generated_rule].input.testData": "in",
+          "decision[generated-rule#generated_rule].output.product": "in.recommendation.product",
+          "decision[generated-rule#generated_rule].output.score": "in.recommendation.score",
+          "decision[generated-rule#generated_rule].output.validUntil": "in.recommendation.validUntil"
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 280,
+          "y": 1568
+        },
+        "size": {
+          "width": 144,
+          "height": 60
+        }
+      },
+      "boundaries": [
+        {
+          "id": "x12",
+          "type": "ErrorBoundaryEvent",
+          "name": "rule:engine",
+          "config": {
+            "errorCode": "rule:engine",
+            "output": {
+              "code": [
+                "in.errorCode = error.getErrorCode();",
+                "in.errorMessage = error.getMessage();"
+              ]
+            }
+          },
+          "visual": {
+            "at": {
+              "x": 320,
+              "y": 1600
+            }
+          },
+          "connect": [
+            {
+              "id": "c12x",
+              "to": "e12",
+              "via": [
+                {
+                  "x": 320,
+                  "y": 1624
+                },
+                {
+                  "x": 464,
+                  "y": 1624
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "connect": [
+        {
+          "id": "c12b",
+          "to": "e12"
+        }
+      ]
+    },
+    {
+      "id": "e12",
+      "type": "CallSubEnd",
+      "visual": {
+        "at": {
+          "x": 464,
+          "y": 1568
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "CallSubStart",
+      "name": "typedResults(TestData)",
+      "config": {
+        "signature": "typedResults",
+        "input": {
+          "params": [
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": ""
+            }
+          ],
+          "map": {
+            "out": "param.data"
+          }
+        },
+        "result": {
+          "params": [
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": ""
+            }
+          ],
+          "map": {
+            "result.data": "in"
+          }
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 96,
+          "y": 1696
+        }
+      },
+      "connect": [
+        {
+          "id": "c13a",
+          "to": "b13"
+        }
+      ]
+    },
+    {
+      "id": "b13",
+      "type": "ProgramInterface",
+      "name": [
+        "Business Rule Task",
+        "typedResults"
+      ],
+      "config": {
+        "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
+        "userConfig": {
+          "decision": "mock-results#results",
+          "decision[mock-results#results].input.amount": "in.amount",
+          "decision[mock-results#results].output.dueDate": "in.dueDate",
+          "decision[mock-results#results].output.deliveredAt": "in.deliveredAt",
+          "decision[mock-results#results].output.openingTime": "in.openingTime",
+          "decision[mock-results#results].output.labels": "in.labels",
+          "decision[mock-results#results].output.recommendation": "in.recommendation",
+          "decision[mock-results#results].output.positions": "in.positions",
+          "decision[mock-results#results].output.upgrade": "in.upgrade"
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 280,
+          "y": 1696
+        },
+        "size": {
+          "width": 144,
+          "height": 60
+        }
+      },
+      "boundaries": [
+        {
+          "id": "x13",
+          "type": "ErrorBoundaryEvent",
+          "name": "rule:engine",
+          "config": {
+            "errorCode": "rule:engine",
+            "output": {
+              "code": [
+                "in.errorCode = error.getErrorCode();",
+                "in.errorMessage = error.getMessage();"
+              ]
+            }
+          },
+          "visual": {
+            "at": {
+              "x": 320,
+              "y": 1728
+            }
+          },
+          "connect": [
+            {
+              "id": "c13x",
+              "to": "e13",
+              "via": [
+                {
+                  "x": 320,
+                  "y": 1752
+                },
+                {
+                  "x": 464,
+                  "y": 1752
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "connect": [
+        {
+          "id": "c13b",
+          "to": "e13"
+        }
+      ]
+    },
+    {
+      "id": "e13",
+      "type": "CallSubEnd",
+      "visual": {
+        "at": {
+          "x": 464,
+          "y": 1696
+        }
+      }
     }
   ]
 }

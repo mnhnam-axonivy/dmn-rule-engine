@@ -1,5 +1,8 @@
 package com.axonivy.utils.rule.engine.test.mock;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -8,6 +11,8 @@ import com.axonivy.utils.rule.engine.version.VersionStore;
 import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 import com.axonivy.utils.rule.engine.version.entity.RegisterVersionRequest;
 import com.axonivy.utils.rule.engine.version.entity.VersionSource;
+
+import ch.ivyteam.ivy.application.project.Project;
 
 public final class TestStore {
 
@@ -53,6 +58,46 @@ public final class TestStore {
   /** @return the model with that hit policy on its decision table, e.g. COLLECT: the table gives every matching rule */
   public static String withHitPolicy(String dmn, String hitPolicy) {
     return dmn.replace("<decisionTable ", "<decisionTable hitPolicy=\"" + hitPolicy + "\" ");
+  }
+
+  /**
+   * @param itemDefinitions types the inputs and outputs of the model refer to, as XML
+   * @return the model with these item definitions, before its inputs
+   */
+  public static String withTypes(String dmn, String itemDefinitions) {
+    int end = dmn.indexOf('>', dmn.indexOf("<definitions")) + 1;
+    return dmn.substring(0, end) + "\n" + itemDefinitions + dmn.substring(end);
+  }
+
+  /** @return a structure: <code>name:type</code> per component, see {@link #dmn} */
+  public static String structure(String name, String... components) {
+    var items = new StringBuilder();
+    for (String component : components) {
+      items.append("""
+              <itemComponent id="_%1$s_%2$s" name="%2$s"><typeRef>%3$s</typeRef></itemComponent>
+          """.formatted(name, name(component), type(component)));
+    }
+    return """
+          <itemDefinition id="_%1$s" name="%1$s">
+        %2$s  </itemDefinition>
+        """.formatted(name, items);
+  }
+
+  /** @return a list of the type, e.g. <code>listOf("tAddresses", "tAddress")</code> */
+  public static String listOf(String name, String elementType) {
+    return """
+          <itemDefinition id="_%1$s" name="%1$s" isCollection="true"><typeRef>%2$s</typeRef></itemDefinition>
+        """.formatted(name, elementType);
+  }
+
+  /** @return the file New DMN Rule of the VS Code extension writes from the data classes TestData and Recommendation */
+  public static String generatedRule() {
+    try {
+      return Files.readString(Project.current().directory().getParent()
+          .resolve("rule-engine-vscode/extension/test/fixtures/generated-rule.dmn"));
+    } catch (IOException ex) {
+      throw new UncheckedIOException(ex);
+    }
   }
 
   /**

@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 
 import com.axonivy.utils.rule.engine.mapping.FieldLocator;
+import com.axonivy.utils.rule.engine.mapping.MappedType;
 import com.axonivy.utils.rule.engine.mapping.ValueConverter;
 
 import ch.ivyteam.ivy.process.program.exec.ProgramContext;
@@ -46,19 +47,21 @@ class ProcessData {
   }
 
   /**
-   * @return the value of a field or of a calculation, as JSON gives it to the DMN engine: a text, a number, a truth
-   *         value or null. A value of another type is a mapping error.
+   * @param type the type the model declares for the input
+   * @return the value of a field or of a calculation, as JSON gives it to the DMN engine, see
+   *         {@link ValueConverter#toJson}. A value that does not fit the type is a mapping error.
    */
-  Object json(String expression) {
+  Object json(String expression, MappedType type) {
     Object value = value(expression);
     try {
-      return ValueConverter.toJson(value);
+      return ValueConverter.toJson(value, type);
     } catch (IllegalArgumentException ex) {
       throw RuleErrors.mapping(Errors.UNSUPPORTED.formatted(expression, ex.getMessage()), ex);
     }
   }
 
-  private Object value(String expression) {
+  /** @return the value of a field or of a calculation, as the process data has it */
+  Object value(String expression) {
     if (isFieldPath(expression)) {
       var value = FieldLocator.read(data, expression);
       if (value.isPresent()) {

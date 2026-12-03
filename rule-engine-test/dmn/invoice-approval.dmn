@@ -32,6 +32,9 @@
   <inputData id="_input_invoiceDate" name="invoiceDate">
     <variable id="_input_var_invoiceDate" name="invoiceDate" typeRef="date"/>
   </inputData>
+  <inputData id="_input_paymentTerm" name="paymentTerm">
+    <variable id="_input_var_paymentTerm" name="paymentTerm" typeRef="days and time duration"/>
+  </inputData>
   <decision id="_decision_riskLevel" name="riskLevel">
     <description>How risky is it to pay this invoice?</description>
     <variable id="_decision_var_riskLevel" name="riskLevel" typeRef="tRiskLevel"/>
@@ -243,13 +246,16 @@
     </decisionTable>
   </decision>
   <decision id="_decision_dueDate" name="dueDate">
-    <description>Invoices are due 30 days after the invoice date.</description>
+    <description>Invoices are due after the payment term, 30 days if it has none.</description>
     <variable id="_decision_var_dueDate" name="dueDate" typeRef="date"/>
     <informationRequirement id="_requirement_dueDate_invoiceDate">
       <requiredInput href="#_input_invoiceDate"/>
     </informationRequirement>
+    <informationRequirement id="_requirement_dueDate_paymentTerm">
+      <requiredInput href="#_input_paymentTerm"/>
+    </informationRequirement>
     <literalExpression id="_expression_dueDate">
-      <text>if invoiceDate = null then null else invoiceDate + duration("P30D")</text>
+      <text>if invoiceDate = null then null else invoiceDate + (if paymentTerm = null then duration("P30D") else paymentTerm)</text>
     </literalExpression>
   </decision>
   <dmndi:DMNDI>
@@ -275,6 +281,9 @@
       <dmndi:DMNShape id="_shape_invoiceDate" dmnElementRef="_input_invoiceDate" isCollapsed="false" isListedInputData="false">
         <dc:Bounds x="660" y="380" width="160" height="80"/>
       </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape_paymentTerm" dmnElementRef="_input_paymentTerm" isCollapsed="false" isListedInputData="false">
+        <dc:Bounds x="860" y="380" width="160" height="80"/>
+      </dmndi:DMNShape>
       <dmndi:DMNEdge id="_edge_risk_amount" dmnElementRef="_requirement_risk_amount" sourceElement="_shape_amount" targetElement="_shape_riskLevel">
         <di:waypoint x="140" y="380"/>
         <di:waypoint x="440" y="280"/>
@@ -297,6 +306,10 @@
       </dmndi:DMNEdge>
       <dmndi:DMNEdge id="_edge_dueDate_invoiceDate" dmnElementRef="_requirement_dueDate_invoiceDate" sourceElement="_shape_invoiceDate" targetElement="_shape_dueDate">
         <di:waypoint x="740" y="380"/>
+        <di:waypoint x="740" y="280"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_edge_dueDate_paymentTerm" dmnElementRef="_requirement_dueDate_paymentTerm" sourceElement="_shape_paymentTerm" targetElement="_shape_dueDate">
+        <di:waypoint x="940" y="380"/>
         <di:waypoint x="740" y="280"/>
       </dmndi:DMNEdge>
     </dmndi:DMNDiagram>

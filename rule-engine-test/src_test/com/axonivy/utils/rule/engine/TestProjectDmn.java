@@ -1,6 +1,8 @@
 package com.axonivy.utils.rule.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.lang.reflect.Proxy;
@@ -20,6 +22,7 @@ import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
 import com.axonivy.utils.rule.engine.dmn.internal.ProjectRoot;
+import com.axonivy.utils.rule.engine.mapping.MappedType;
 import com.axonivy.utils.rule.engine.program.internal.Conf;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskEditor;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
@@ -148,7 +151,7 @@ class TestProjectDmn {
     assertThat(info.decision("approval").orElseThrow().requiredInputs())
         .as("approval needs riskLevel, which needs its own inputs")
         .containsExactlyInAnyOrder("amount", "supplierRating", "hasPurchaseOrder");
-    assertThat(info.decision("dueDate").orElseThrow().requiredInputs()).containsExactly("invoiceDate");
+    assertThat(info.decision("dueDate").orElseThrow().requiredInputs()).containsExactly("invoiceDate", "paymentTerm");
     assertThat(info.decision("dueDate").orElseThrow().typeRef()).isEqualTo("date");
   }
 
@@ -177,7 +180,8 @@ class TestProjectDmn {
         .containsEntry("hasPurchaseOrder", "boolean")
         .containsEntry("invoiceDate", "date");
     var riskLevel = info.decision("riskLevel").orElseThrow();
-    assertThat(riskLevel.outputs()).containsExactly(new DmnModelInfo.Output("riskLevel", "string"));
+    assertThat(riskLevel.outputs()).extracting(DmnModelInfo.Output::name, DmnModelInfo.Output::type)
+        .containsExactly(tuple("riskLevel", "string"));
     assertThat(info.describeInputs(riskLevel)).isEqualTo("amount (number), supplierRating (string), hasPurchaseOrder (boolean)");
     assertThat(DmnModelInfo.describeOutputs(info.decision("approval").orElseThrow()))
         .as("a table with several output columns gives the entries of a structure")
@@ -197,29 +201,31 @@ class TestProjectDmn {
     for (String hitPolicy : List.of("COLLECT", "RULE ORDER", "OUTPUT ORDER")) {
       DmnModelInfo info = DmnModelInfo.parse(TestStore.withHitPolicy(table, hitPolicy));
       assertThat(info.decision("offers").orElseThrow().outputs()).as(hitPolicy)
-          .containsExactly(new DmnModelInfo.Output("offers", "list of structure"));
+          .extracting(DmnModelInfo.Output::name, DmnModelInfo.Output::type).containsExactly(tuple("offers", "list of structure"));
+      assertThat(info.decision("offers").orElseThrow().outputs().get(0).mappedType().signature())
+          .as("the rows of the columns").isEqualTo("list of structure(product: string, score: string)");
     }
 
     String oneColumn = TestStore.withHitPolicy(TestStore.dmn("offers", "offers:number", List.of("score"), "amount"), "COLLECT");
     assertThat(DmnModelInfo.parse(oneColumn).decision("offers").orElseThrow().outputs())
-        .containsExactly(new DmnModelInfo.Output("offers", "list of number"));
+        .extracting(DmnModelInfo.Output::name, DmnModelInfo.Output::type).containsExactly(tuple("offers", "list of number"));
     String sum = oneColumn.replace("hitPolicy=\"COLLECT\"", "hitPolicy=\"COLLECT\" aggregation=\"SUM\"");
     assertThat(DmnModelInfo.parse(sum).decision("offers").orElseThrow().outputs()).as("the sum is one value")
-        .containsExactly(new DmnModelInfo.Output("offers", "number"));
+        .extracting(DmnModelInfo.Output::name, DmnModelInfo.Output::type).containsExactly(tuple("offers", "number"));
   }
 
   /**
-   * The inputs and results of a model are texts, numbers and truth values. A type that the file defines counts as
-   * what it stands for. An input or a result without a type, or with the type Any, is not supported either.
+   * The inputs and results of a model are texts, numbers, truth values, dates and times, structures and lists. A type
+   * that the file defines counts as what it stands for. A duration is not supported, nor an input or a result without
+   * a type or with the type Any, also as a component of a structure.
    */
   @Test
   void typesThatAreNotSupported_ofAModel() {
     DmnModelInfo approval = ProjectDmnFiles.load(ProjectDmnFiles.find(Project.current(), "invoice-approval").orElseThrow()).info();
     var riskLevel = approval.decision("riskLevel").orElseThrow();
 
-    assertThat(UnsupportedTypes.of(approval)).containsExactly(
-        "the input 'invoiceDate' has the type date",
-        "the output 'dueDate' of the decision 'dueDate' has the type date");
+    assertThat(UnsupportedTypes.of(approval)).as("its dates are supported, its duration is not")
+        .containsExactly("the input 'paymentTerm' has the type days and time duration");
     assertThat(UnsupportedTypes.of(approval, riskLevel.requiredInputs(), List.of(riskLevel)))
         .as("supplierRating is a tSupplierRating, which is a string").isEmpty();
     String typed = TestStore.dmn("typed", "discount:number", "amount:number", "tier", "vip:boolean");
@@ -229,11 +235,36 @@ class TestProjectDmn {
     assertThat(UnsupportedTypes.of(DmnModelInfo.parse(typed.replace("typeRef=\"string\"", "typeRef=\"Any\""))))
         .containsExactly("the input 'tier' has the type Any");
     String list = TestStore.withHitPolicy(TestStore.dmn("offers", "offers", List.of("product", "score"), "amount"), "COLLECT");
-    assertThat(UnsupportedTypes.of(DmnModelInfo.parse(list)))
-        .containsExactly("the output 'offers' of the decision 'offers' has the type list of structure");
-    assertThat(UnsupportedTypes.summary("The model 'offers'", UnsupportedTypes.of(DmnModelInfo.parse(list))))
-        .startsWith("The model 'offers' uses types that are not supported: the output")
-        .endsWith("Supported are string, number and boolean.");
+    assertThat(UnsupportedTypes.of(DmnModelInfo.parse(list))).as("a table that gives every matching rule gives a list")
+        .isEmpty();
+    String nested = TestStore.withTypes(TestStore.dmn("nested", "discount:number", "customers:tCustomers"),
+        TestStore.structure("tCustomer", "name", "period:days and time duration") + TestStore.listOf("tCustomers", "tCustomer"));
+    assertThat(UnsupportedTypes.of(DmnModelInfo.parse(nested))).as("a component of the structures of a list")
+        .containsExactly("the input 'customers' has the type days and time duration in 'period'");
+    assertThat(UnsupportedTypes.summary("The model 'nested'", UnsupportedTypes.of(DmnModelInfo.parse(nested))))
+        .startsWith("The model 'nested' uses types that are not supported: the input")
+        .endsWith("Supported are string, number, boolean, date, time, date and time, structures and lists.");
+  }
+
+  /** The file New DMN Rule of the VS Code extension writes from the data classes TestData and Recommendation. */
+  @Test
+  void typesOfAFileOfNewDmnRule_areStructuresAndListsOfValues() {
+    DmnModelInfo info = DmnModelInfo.parse(TestStore.generatedRule());
+
+    assertThat(UnsupportedTypes.of(info)).isEmpty();
+    assertThat(info.inputTypes()).containsExactly(entry("testData", "structure"));
+    var testData = (MappedType.Structure) info.inputMappedTypes().get("testData");
+    assertThat(testData.name()).isEqualTo("tTestData");
+    assertThat(testData.components()).as("the fields of TestData it maps, not its Duration and its enum")
+        .containsKeys("orderDate", "orderedAt", "openingTime", "positions", "labels", "customer")
+        .doesNotContainKeys("deliveryTime", "upgrade");
+    assertThat(testData.components().get("positions").signature())
+        .isEqualTo("list of structure(city: string, country: string)");
+    assertThat(testData.components().get("customer").signature())
+        .contains("birthday: date", "lastContact: date and time", "tags: list of string", "address: structure(");
+    assertThat(info.decision("generated_rule").orElseThrow().outputs())
+        .extracting(DmnModelInfo.Output::name, DmnModelInfo.Output::type)
+        .containsExactly(tuple("product", "string"), tuple("score", "number"), tuple("validUntil", "date"));
   }
 
   /** The fields that processes map: the decisions, the inputs they need and the results they give, with their types. */
@@ -250,6 +281,14 @@ class TestProjectDmn {
         .contains("the input 'purchaseAmount' of the decision 'discount' changes from number to string");
     assertThat(FieldChanges.between(project, DmnModelInfo.parse(TestStore.dmn("discount", "other", "purchaseAmount"))))
         .containsExactly("the decision 'discount' is gone", "the decision 'other' is new");
+    String generated = TestStore.generatedRule();
+    String retyped = generated.replaceFirst("(name=\"dueDate\" isCollection=\"false\">\\s*<typeRef>)date(</typeRef>)",
+        "$1string$2");
+    assertThat(retyped).isNotEqualTo(generated);
+    assertThat(FieldChanges.between(DmnModelInfo.parse(generated), DmnModelInfo.parse(retyped)))
+        .as("a component of a structure that changes its type changes the structure").singleElement().asString()
+        .startsWith("the input 'testData' of the decision 'generated_rule' changes from structure(")
+        .contains("dueDate: date").contains("dueDate: string");
     String unneeded = "<inputData id=\"_input_region\" name=\"region\"><variable id=\"_input_var_region\" name=\"region\"/></inputData>";
     assertThat(FieldChanges.between(project, DmnModelInfo.parse(file.replace("  <decision ", "  " + unneeded + "\n  <decision "))))
         .as("a Business Rule Task with all decisions of the model maps every input of the model")
@@ -280,7 +319,7 @@ class TestProjectDmn {
         .contains("in: purchaseAmount (number), type (string), country (string) · out: discount (number)")
         .doesNotContain(RuleTaskEditor.NOT_SUPPORTED);
     assertThat(decisions).filteredOn(item -> item.description().contains(RuleTaskEditor.NOT_SUPPORTED))
-        .as("a choice with a date says that it is not supported").extracting(SelectItem::id)
+        .as("a choice with a duration says that it is not supported").extracting(SelectItem::id)
         .contains("invoice-approval#dueDate", "invoice-approval").doesNotContain("invoice-approval#riskLevel");
   }
 
@@ -301,13 +340,15 @@ class TestProjectDmn {
         .doesNotContainKey(Conf.inputKey(dueDate, "amount"));
     assertThat(ui.fields).as("each field once").doesNotHaveDuplicates();
     assertThat(ui.fieldHelps).as("its type, the tooltip of its row; a type that is not supported says so")
-        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "date · " + RuleTaskEditor.NOT_SUPPORTED)
+        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "date")
+        .containsEntry(Conf.inputKey(dueDate, "paymentTerm"), "days and time duration · " + RuleTaskEditor.NOT_SUPPORTED)
         .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "boolean")
         .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "boolean · approval");
     assertThat(ui.fieldTypes).as("the Ivy type of the DMN type, which the Designer checks the process data against")
         .containsEntry(Conf.inputKey("discount#discount", "purchaseAmount"), Number.class)
         .containsEntry(Conf.inputKey("discount#discount", "type"), String.class)
         .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), Boolean.class)
+        .as("a Date and a LocalDate fit a date: the Designer checks neither")
         .doesNotContainKey(Conf.inputKey(dueDate, "invoiceDate"));
   }
 }

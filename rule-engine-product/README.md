@@ -78,28 +78,41 @@ An element that maps nothing of its decision, for example one saved before its m
 by name as before: an input `customerTier` reads the field `customerTier` of the process data, also of a nested data
 class, and a result fills the field with its name. The Runtime Log says so; map the element to end it.
 
-**Types.** This version maps texts, numbers and truth values, in both directions:
+**Types.** This version maps these types, in both directions:
 
 | DMN | Process data |
 | --- | --- |
 | string | String |
 | number | Number, Integer, Long, Short, Byte, Double, Float, BigDecimal, BigInteger and their primitives |
 | boolean | Boolean |
+| date | Date, java.time.LocalDate |
+| time | Time, java.time.LocalTime |
+| date and time | DateTime, java.util.Date, java.time.LocalDateTime |
+| a structure, an item definition with components | a data class: each component is the field of the same name |
+| a list, an item definition that is a collection | List, java.util.List of one of these types |
 
-A field that is not set is sent as `null`. Every other type is refused, where it shows up: a date, a time, a
-duration, an enum, a data class, a list. Every input and result of a model declares one of the three types: an input
-or a result without a type, or with the type `Any`, is refused too.
+- **Dates and times** go to the DMN engine as ISO texts, e.g. `2026-01-15`, `10:30:00` and `2026-01-15T10:30:00`. A
+  date and time is in the time zone of the Axon Ivy Engine; a result with an offset or a zone is moved to that time
+  zone. A value gives the parts it has: a DateTime gives its day to a date, a Date is a date and time at midnight.
+- **A data class** gives the components its structure declares, nothing else: its other fields stay in the process.
+  A result that is a structure fills a new object of the data class of its field. A component that the data class
+  lacks is an error.
+- **A list** gives each element as its type says; a result that is a list fills a List of the type of the field.
+
+A field that is not set is sent as `null`. Every other type is refused, where it shows up: a duration, an enum, and
+an input or a result without a type or with the type `Any`, also as a component of a structure or as the element of
+a list.
 
 | Where | What is checked |
 | --- | --- |
-| New DMN Rule | Nothing yet: the table from data classes has a data class as input and as result, and columns of every type, see [Create a DMN rule from your data classes](#4-create-a-dmn-rule-from-your-data-classes). |
-| The mask of the Business Rule Task | An input or a result of another type says *not supported* in its tooltip, and so does its decision in the dropdown. |
-| A run of the Business Rule Task | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). Process data of another type, a field of another type, and process data that is a text where the model declares a number raise `rule:engine:mapping`. |
+| New DMN Rule | The same types: a field of another type, e.g. a Duration or an enum, is left out of the table. |
+| The mask of the Business Rule Task | An input or a result of another type says *not supported* in its tooltip, and so does its decision in the dropdown. A text, a number and a truth value require process data of their type. |
+| A run of the Business Rule Task | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). Process data of another type than its input, e.g. a text where the model declares a number, also in a component of a data class, a component that the data class lacks, and a field of another type raise `rule:engine:mapping`, with the place of the value. |
 | The Portal and the editor | **Check** reports the types that are not supported; such a model is not saved and not activated. |
 
 A table that gives every matching rule (hit policy COLLECT without an aggregation, RULE ORDER or OUTPUT ORDER)
-gives a list, so it is not supported either. The type mapping is in one class,
-`com.axonivy.utils.rule.engine.mapping.DmnType`: other types are added there.
+gives a list: of its rows, which fill a list of data classes, or of the values of its one column. The type mapping is
+in `com.axonivy.utils.rule.engine.mapping`: `DmnType` for the values, `ValueConverter` for structures and lists.
 
 **Traceability.** The Business Rule Task always evaluates the active version of the model. The version that
 decided is stored on the case as custom field `ruleVersion_<model>`; read it in a script with
@@ -126,14 +139,14 @@ With the VS Code extension in `rule-engine-vscode` of this repository, beside th
    **Create decision table** writes the table from their fields; **Skip** keeps the default table, a text in and a
    text out, to rename.
 3. Write your rules above the placeholder rule, in the DMN editor.
-4. Select the decision in a Business Rule Task and map its inputs and results.
+4. Select the decision in a Business Rule Task and map its inputs and results: the input, e.g. `invoice`, to process
+   data of the input data class, e.g. `in.invoice`, and each column of the result to a field, e.g.
+   `in.invoice.discountPercent`.
 
 The input data class is one input of the model, e.g. `invoice`, with a column per value down through the data
 classes it contains: `invoice.customer.tier`. The output data class types the result of the decision, with a column
-per field.
-
-This version of the connector does not run such a table yet: its input and its result are data classes, and its
-columns may be dates, times or lists, see *Types* above. Only the default table of **Skip** runs as it is.
+per field. The fields of the types in *Types* above are mapped; a field of another type, e.g. a Duration or an enum,
+is left out.
 
 ## Edit rules in the browser
 
@@ -173,11 +186,12 @@ not there and the Portal works as before.
 A rule owner changes the rules of a model in the Portal: its conditions and their results. A version that also
 changes its fields, the decisions with the inputs they need and the results they give, is saved as a draft and cannot
 be activated: the processes map the fields of the `.dmn` file of the project. **Show versions** says on its row which
-fields it changes. A developer changes the file the same way, maps the fields in the Business Rule Tasks and deploys;
-then the version can be activated.
+fields it changes. A component of a structure that changes its type, or is added or removed, changes its field too.
+A developer changes the file the same way, maps the fields in the Business Rule Tasks and deploys; then the version
+can be activated.
 
-The inputs and results of a model are texts, numbers and truth values, see *Types* above. **Check** reports an input
-or a result of another type, for example a date, and such a model is neither saved nor activated.
+The inputs and results of a model have the types of *Types* above. **Check** reports an input or a result of another
+type, for example a duration, and such a model is neither saved nor activated.
 
 ## Rule versions
 

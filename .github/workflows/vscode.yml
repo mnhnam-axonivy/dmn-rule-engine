@@ -5,10 +5,13 @@ on:
     branches: [main]
     paths:
       - 'rule-engine-vscode/**'
+      # the generator test writes a fixture from these data classes
+      - 'rule-engine-test/dataclass/**'
       - '.github/workflows/vscode.yml'
   pull_request:
     paths:
       - 'rule-engine-vscode/**'
+      - 'rule-engine-test/dataclass/**'
       - '.github/workflows/vscode.yml'
 
 defaults:

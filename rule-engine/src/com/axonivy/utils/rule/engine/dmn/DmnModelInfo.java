@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import com.axonivy.utils.rule.engine.dmn.internal.DmnModelParser;
+import com.axonivy.utils.rule.engine.mapping.MappedType;
 
 /**
  * What a .dmn file offers: its decisions, the inputs each decision needs and the results it gives.
@@ -17,13 +18,27 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
 
   /**
    * @param typeRef the type as the file declares it, e.g. <code>tSupplierRating</code>
-   * @param type the type for a reader: an item definition resolved to what it is, e.g. <code>string</code>,
-   *          <code>list of number</code> or <code>structure</code>; null if the file declares none
+   * @param mappedType the type as the connector maps it: an item definition resolved to what it is
    */
-  public record Input(String id, String name, String typeRef, String type) {}
+  public record Input(String id, String name, String typeRef, MappedType mappedType) {
 
-  /** A result of a decision, with its type for a reader. */
-  public record Output(String name, String type) {}
+    /**
+     * @return the type for a reader: an item definition resolved to what it is, e.g. <code>string</code>,
+     *         <code>list of number</code> or <code>structure</code>; null if the file declares none
+     */
+    public String type() {
+      return mappedType.label();
+    }
+  }
+
+  /** A result of a decision, with its type as the connector maps it. */
+  public record Output(String name, MappedType mappedType) {
+
+    /** @return the type for a reader, see {@link Input#type()} */
+    public String type() {
+      return mappedType.label();
+    }
+  }
 
   /**
    * @param requiredInputs names of all inputs the decision depends on, directly or through other decisions
@@ -65,6 +80,13 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
   public Map<String, String> inputTypes() {
     var types = new LinkedHashMap<String, String>();
     inputs().stream().filter(input -> input.type() != null).forEach(input -> types.put(input.name(), input.type()));
+    return types;
+  }
+
+  /** @return the type of each input as the connector maps it, by its name; also of the inputs without a type */
+  public Map<String, MappedType> inputMappedTypes() {
+    var types = new LinkedHashMap<String, MappedType>();
+    inputs().forEach(input -> types.put(input.name(), input.mappedType()));
     return types;
   }
 

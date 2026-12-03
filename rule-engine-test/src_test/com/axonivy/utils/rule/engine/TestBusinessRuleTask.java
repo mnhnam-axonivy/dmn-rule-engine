@@ -27,6 +27,7 @@ import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.environment.AppFixture;
 import ch.ivyteam.ivy.scripting.objects.Date;
 import ch.ivyteam.ivy.scripting.objects.DateTime;
+import ch.ivyteam.ivy.scripting.objects.Time;
 
 import tools.jackson.databind.JsonNode;
 
@@ -156,24 +157,26 @@ class TestBusinessRuleTask {
   }
 
   /**
-   * A decision with a type that is not supported is not evaluated: an input that is a date, or a table that gives
-   * every matching rule, e.g. with the hit policy COLLECT, whose result is a list.
+   * A decision with a type that is not supported is not evaluated: an input that is a duration, also as a component
+   * of a structure.
    */
   @Test
   void decisionWithATypeThatIsNotSupported_isNotEvaluated(BpmClient client) {
-    TestStore.store("mock-discount", "discount:number", "amount:date");
-    String table = TestStore.dmn("mock-collect", "offices", List.of("city", "country"), "amount:number");
-    TestStore.store("mock-collect", TestStore.withHitPolicy(table, "COLLECT"), VersionSource.API, null);
+    TestStore.store("mock-discount", "discount:number", "amount:days and time duration");
+    String component = TestStore.withTypes(TestStore.dmn("mock-collect", "offices", "amount:tTerms"),
+        TestStore.structure("tTerms", "period:days and time duration"));
+    TestStore.store("mock-collect", component, VersionSource.API, null);
 
-    TestData date = run(client, "mockDiscount", sampleData());
-    TestData list = run(client, "collected", sampleData());
+    TestData duration = run(client, "mockDiscount", sampleData());
+    TestData inStructure = run(client, "collected", sampleData());
 
-    assertThat(date.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(date.getErrorMessage())
+    assertThat(duration.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
+    assertThat(duration.getErrorMessage())
         .contains("The decision 'discount' in model 'mock-discount' uses types that are not supported")
-        .contains("the input 'amount' has the type date").contains("Supported are string, number and boolean");
-    assertThat(list.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(list.getErrorMessage()).contains("the output 'offices' of the decision 'offices' has the type list of structure");
+        .contains("the input 'amount' has the type days and time duration")
+        .contains("Supported are string, number, boolean, date, time, date and time, structures and lists");
+    assertThat(inStructure.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
+    assertThat(inStructure.getErrorMessage()).contains("the input 'amount' has the type days and time duration in 'period'");
     assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
   }
 
@@ -190,9 +193,23 @@ class TestBusinessRuleTask {
     assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
   }
 
-  /** A field that is neither a text, a number nor a truth value takes no result, here the list in.positions. */
+  /** A field that is no value, no data class and no list takes no result, here the enum in.upgrade. */
   @Test
   void fieldOfATypeThatIsNotSupported_takesNoResult(BpmClient client) {
+    TestStore.store("mock-results", TestStore.dmn("mock-results", "results", List.of("upgrade", "dueDate:date"), "amount:number"),
+        VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"results\":{\"upgrade\":\"GOLD\",\"dueDate\":\"2027-01-31\"}}"));
+
+    TestData result = run(client, "typedResults", sampleData());
+
+    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
+    assertThat(result.getErrorMessage()).contains("Cannot write the result to in.upgrade")
+        .contains("the field has the type Segment").contains("Supported are String, Boolean, Number");
+  }
+
+  /** A result of another type than its field: a text is no list. */
+  @Test
+  void resultOfAnotherTypeThanItsField_raisesMappingError(BpmClient client) {
     TestStore.store("mock-collect", "offices", "amount:number");
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offices\":\"Zug\"}"));
 
@@ -200,7 +217,47 @@ class TestBusinessRuleTask {
 
     assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
     assertThat(result.getErrorMessage()).contains("Cannot write the result to in.positions")
-        .contains("the field has the type").contains("Supported are String, Boolean and Number");
+        .contains("The value 'Zug' (String) cannot be converted to");
+  }
+
+  /** Each result goes to its field in the type of the field: dates and times, a list, a data class, a list of them. */
+  @Test
+  void resultsOfEveryType_fillTheirFields(BpmClient client) {
+    String dmn = TestStore.withTypes(TestStore.dmn("mock-results", "results", List.of("dueDate:date",
+        "deliveredAt:date and time", "openingTime:time", "labels:tLabels", "recommendation:tRecommendation",
+        "positions:tAddresses"), "amount:number"),
+        TestStore.listOf("tLabels", "string") + TestStore.structure("tRecommendation", "product", "score:number", "validUntil:date")
+            + TestStore.structure("tAddress", "city", "country") + TestStore.listOf("tAddresses", "tAddress"));
+    TestStore.store("mock-results", dmn, VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("""
+        {"results": {"dueDate": "2027-01-31", "deliveredAt": "2027-01-15T16:45:00", "openingTime": "07:30:00",
+          "labels": ["express", "fragile"], "recommendation": {"product": "Lamp", "score": 0.5, "validUntil": "2027-02-28"},
+          "positions": [{"city": "Basel", "country": "CH"}]}}"""));
+
+    TestData result = run(client, "typedResults", sampleData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(result.getDueDate()).isEqualTo(new Date(2027, 1, 31));
+    assertThat(result.getDeliveredAt()).isEqualTo(new DateTime(2027, 1, 15, 16, 45, 0));
+    assertThat(result.getOpeningTime()).isEqualTo(new Time(7, 30, 0));
+    assertThat(result.getLabels()).containsExactly("express", "fragile");
+    assertThat(result.getRecommendation().getProduct()).isEqualTo("Lamp");
+    assertThat(result.getRecommendation().getValidUntil()).isEqualTo(new Date(2027, 2, 28));
+    assertThat(result.getPositions()).singleElement().extracting(Address::getCity).isEqualTo("Basel");
+  }
+
+  /** A table that gives every matching rule, here with the hit policy COLLECT, gives its rows: a list of data classes. */
+  @Test
+  void rowsOfEveryMatchingRule_fillAListOfDataClasses(BpmClient client) {
+    String table = TestStore.dmn("mock-collect", "offices", List.of("city", "country"), "amount:number");
+    TestStore.store("mock-collect", TestStore.withHitPolicy(table, "COLLECT"), VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results(
+        "{\"offices\":[{\"city\":\"Zug\",\"country\":\"CH\"},{\"city\":\"Vienna\",\"country\":\"AT\"}]}"));
+
+    TestData result = run(client, "collected", sampleData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(result.getPositions()).extracting(Address::getCity).containsExactly("Zug", "Vienna");
   }
 
   /**
@@ -254,19 +311,99 @@ class TestBusinessRuleTask {
     assertThat(input.get("quantity").asInt()).as("the Integer field in.quantity").isEqualTo(3);
   }
 
-  /** Process data of another type is not mapped, here a date: the message names its field and what is supported. */
+  /** Process data of another type than its input is not mapped: the message names the input and both types. */
   @Test
-  void processDataOfATypeThatIsNotSupported_raisesMappingError(BpmClient client) {
-    TestStore.store("mock-types", "check:boolean", "amount:number", "orderDate");
-    var data = sampleData();
-    data.setOrderDate(new Date(2026, 11, 15));
+  void processDataOfAnotherType_raisesMappingError(BpmClient client) {
+    TestStore.store("mock-types", "check:boolean", "amount:number", "customer");
 
-    TestData result = run(client, "types", data);
+    TestData result = run(client, "types", sampleData());
 
     assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("Cannot map in.orderDate to an input: its value has the type Date")
-        .contains("Supported are String, Boolean and Number");
+    assertThat(result.getErrorMessage()).contains("The input 'customer'")
+        .contains("has the type string, but in.customer gives a value of the type Customer");
     assertThat(MockDmnEngine.calls("evaluate")).as("nothing is sent").isEmpty();
+  }
+
+  /** A field of a data class of another type than the component of its structure: the message says which one. */
+  @Test
+  void componentOfAnotherType_raisesMappingErrorThatSaysWhere(BpmClient client) {
+    TestStore.store("mock-types", TestStore.withTypes(TestStore.dmn("mock-types", "check:boolean", "customer:tCustomer"),
+        TestStore.structure("tCustomer", "name:number")), VersionSource.API, null);
+
+    TestData result = run(client, "types", sampleData());
+
+    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
+    assertThat(result.getErrorMessage()).contains("The component 'name' of the input 'customer'")
+        .contains("has the type number, but in.customer.name gives a value of the type String");
+    assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
+  }
+
+  /** The structure of the model has a component that the data class lacks. */
+  @Test
+  void dataClassWithoutAComponentOfItsStructure_raisesMappingError(BpmClient client) {
+    TestStore.store("mock-types", TestStore.withTypes(TestStore.dmn("mock-types", "check:boolean", "customer:tCustomer"),
+        TestStore.structure("tCustomer", "name", "nickname")), VersionSource.API, null);
+
+    TestData result = run(client, "types", sampleData());
+
+    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
+    assertThat(result.getErrorMessage()).contains("Cannot map in.customer to the input 'customer'")
+        .contains("the data class Customer has no field 'nickname'");
+  }
+
+  /** Dates and times go to the DMN engine as ISO texts, in the time zone of the engine; a list of data classes as a list. */
+  @Test
+  void datesTimesAndLists_areSentAsIsoTextsAndLists(BpmClient client) {
+    String dmn = TestStore.withTypes(TestStore.dmn("mock-types", "check:boolean", "orderDate:date",
+        "orderedAt:date and time", "openingTime:time", "positions:tAddresses"),
+        TestStore.structure("tAddress", "city") + TestStore.listOf("tAddresses", "tAddress"));
+    TestStore.store("mock-types", dmn, VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"check\":true}"));
+
+    TestData result = run(client, "types", typedData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    JsonNode input = MockDmnEngine.calls("evaluate").get(0).input();
+    assertThat(input.get("orderDate").asString()).isEqualTo("2026-12-15");
+    assertThat(input.get("orderedAt").asString()).isEqualTo("2026-12-15T09:30:00");
+    assertThat(input.get("openingTime").asString()).isEqualTo("08:00:00");
+    assertThat(input.get("positions").size()).isEqualTo(2);
+    assertThat(input.get("positions").get(1).get("city").asString()).isEqualTo("Bern");
+    assertThat(input.get("positions").get(1).has("country")).as("only the components of the structure").isFalse();
+  }
+
+  /**
+   * The file New DMN Rule of the VS Code extension writes from the data classes TestData and Recommendation: the
+   * process data is its one input, a structure, and its result fills the fields of in.recommendation.
+   */
+  @Test
+  void dataClass_isSentAsTheStructureOfItsInput(BpmClient client) {
+    TestStore.store("generated-rule", TestStore.generatedRule(), VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results(
+        "{\"generated_rule\":{\"product\":\"Gold offer\",\"score\":2.5,\"validUntil\":\"2027-01-31\"}}"));
+
+    TestData result = run(client, "generatedRule", typedData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(result.getRecommendation().getProduct()).isEqualTo("Gold offer");
+    assertThat(result.getRecommendation().getScore()).isEqualTo(2.5);
+    assertThat(result.getRecommendation().getValidUntil()).isEqualTo(new Date(2027, 1, 31));
+
+    JsonNode testData = MockDmnEngine.calls("evaluate").get(0).input().get("testData");
+    assertThat(testData.get("amount").asInt()).isEqualTo(1500);
+    assertThat(testData.get("orderDate").asString()).isEqualTo("2026-12-15");
+    assertThat(testData.get("orderedAt").asString()).isEqualTo("2026-12-15T09:30:00");
+    assertThat(testData.get("openingTime").asString()).isEqualTo("08:00:00");
+    assertThat(testData.get("positions").get(1).get("country").asString()).isEqualTo("CH");
+    assertThat(testData.get("labels").get(0).asString()).isEqualTo("new");
+    assertThat(testData.get("recommendation").isNull()).as("a data class that is not set").isTrue();
+    assertThat(testData.has("deliveryTime")).as("a Duration is no component: New DMN Rule leaves it out").isFalse();
+    JsonNode customer = testData.get("customer");
+    assertThat(customer.get("birthday").asString()).isEqualTo("1985-03-07");
+    assertThat(customer.get("lastContact").asString()).isEqualTo("2026-11-14T08:15:30");
+    assertThat(customer.get("tags").get(1).asString()).isEqualTo("newsletter");
+    assertThat(customer.get("address").get("city").asString()).isEqualTo("Zug");
+    assertThat(customer.has("segment")).as("nor an enum").isFalse();
   }
 
   @Test
@@ -469,6 +606,24 @@ class TestBusinessRuleTask {
     data.setPurchaseAmount(1500);
     data.setType("Silver");
     return data;
+  }
+
+  /** The sample data with a date, a date and time, a time, a list of texts and a list of data classes. */
+  static TestData typedData() {
+    var data = sampleData();
+    data.setOrderDate(new Date(2026, 12, 15));
+    data.setOrderedAt(new DateTime(2026, 12, 15, 9, 30, 0));
+    data.setOpeningTime(new Time(8, 0, 0));
+    data.setLabels(ch.ivyteam.ivy.scripting.objects.List.create(String.class, List.of("new")));
+    data.setPositions(ch.ivyteam.ivy.scripting.objects.List.create(Address.class, List.of(address("Zug"), address("Bern"))));
+    return data;
+  }
+
+  private static Address address(String city) {
+    var address = new Address();
+    address.setCity(city);
+    address.setCountry("CH");
+    return address;
   }
 
   private static void sleep(long millis) {

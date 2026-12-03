@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.axonivy.utils.rule.engine.mapping.FieldLocator;
+import com.axonivy.utils.rule.engine.mapping.MappedType;
 
 /**
  * The mapping of a Business Rule Task that maps nothing yet, e.g. one saved before its mask had a mapping: inputs and
@@ -19,10 +20,17 @@ final class NameMapping {
         + "each input, e.g. in.%s, or map the inputs in the Business Rule Task '%s'.";
   }
 
+  /** The type of an input that the model does not declare. */
+  private static final MappedType NO_TYPE = new MappedType.Other(null);
+
   private NameMapping() {}
 
-  /** @param selectionDescription which decision the inputs belong to, for the message if one is missing */
-  static Map<String, Object> input(List<String> names, ProcessData data, String selectionDescription, String elementName) {
+  /**
+   * @param types the type the model declares for each input, by its name
+   * @param selectionDescription which decision the inputs belong to, for the message if one is missing
+   */
+  static Map<String, Object> input(List<String> names, Map<String, MappedType> types, ProcessData data,
+      String selectionDescription, String elementName) {
     var input = new LinkedHashMap<String, Object>();
     var unmapped = new ArrayList<String>();
     for (String name : names) {
@@ -30,7 +38,7 @@ final class NameMapping {
       if (field.isEmpty()) {
         unmapped.add(name);
       } else {
-        input.put(name, data.json(field.get().expression()));
+        input.put(name, data.json(field.get().expression(), types.getOrDefault(name, NO_TYPE)));
       }
     }
     if (!unmapped.isEmpty()) {
