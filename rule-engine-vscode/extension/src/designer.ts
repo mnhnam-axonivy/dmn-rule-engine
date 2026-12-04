@@ -15,6 +15,15 @@ export type EngineDataClass = {
   fields: { name: string; type: string; simpleType: string; description: string }[];
 };
 
+/** The configuration of a program element: its Java class and the values of its editor, by their keys. */
+export type ProgramConfig = { javaClass: string; userConfig: Record<string, string>; readonly: boolean };
+
+/** The process data an element reads: the variables, e.g. in, and the fields of every type they lead to. */
+export type ProcessData = {
+  variables: { attribute: string; type: string; simpleType?: string; description?: string }[];
+  types: Record<string, { attribute: string; type: string; simpleType?: string; description?: string }[]>;
+};
+
 /** What this extension uses of the exports of the Designer, see extension/src/api/designer-api.ts of vscode-designer. */
 export type DesignerApi = {
   /** Fires when the selection of the active process editor changes: its first selected element, or undefined. */
@@ -25,11 +34,19 @@ export type DesignerApi = {
    * @throws while the engine does not run or does not know the project
    */
   dataClasses(projectDirectory: string): Promise<EngineDataClass[]>;
+  /** @returns the configuration of a program element; undefined for another element */
+  programConfig(element: ProcessElement): Promise<ProgramConfig | undefined>;
+  /** Saves values into the configuration of a program element: an empty value removes its key, the others keep theirs. */
+  saveProgramConfig(element: ProcessElement, values: Record<string, string | undefined>): Promise<unknown[]>;
+  /** The process data an element reads, as the fields of its editor see it. */
+  processData(element: ProcessElement): Promise<ProcessData>;
 };
 
 const isDesignerApi = (exports: unknown): exports is DesignerApi => {
   const api = exports as Partial<DesignerApi> | undefined;
-  return typeof api?.onDidChangeSelectedElement === 'function' && typeof api.dataClasses === 'function';
+  return (['onDidChangeSelectedElement', 'dataClasses', 'programConfig', 'saveProgramConfig', 'processData'] as const).every(
+    name => typeof api?.[name] === 'function'
+  );
 };
 
 /** @returns the API of the Designer; undefined for a Designer without it */

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { designerApi, type EngineDataClass } from '../designer';
+import { designerApi, type DesignerApi, type EngineDataClass } from '../designer';
 import engineDataClasses from '../dmn/fixtures/rule-engine-test-data-classes.json';
 import { toDataClasses } from './data-class';
 import { dmnObjects } from './java-objects';
@@ -7,6 +7,15 @@ import { projectDataClasses } from './project-data-classes';
 
 vi.mock('vscode', () => ({ l10n: { t: (message: string) => message } }));
 vi.mock('../designer', () => ({ designerApi: vi.fn() }));
+
+/** A Designer that answers the data classes, nothing else. */
+const designer = (dataClasses: DesignerApi['dataClasses']): DesignerApi => ({
+  onDidChangeSelectedElement: vi.fn(),
+  dataClasses,
+  programConfig: vi.fn(),
+  saveProgramConfig: vi.fn(),
+  processData: vi.fn()
+});
 
 const invoice: EngineDataClass = {
   name: 'Invoice',
@@ -38,7 +47,7 @@ describe('projectDataClasses', () => {
 
   test('asks the Designer for the data classes of the project', async () => {
     const dataClasses = vi.fn(async () => [invoice]);
-    vi.mocked(designerApi).mockResolvedValue({ onDidChangeSelectedElement: vi.fn(), dataClasses });
+    vi.mocked(designerApi).mockResolvedValue(designer(dataClasses));
     expect((await projectDataClasses('/work/demo')).map(dataClass => dataClass.fullQualifiedName)).toEqual(['com.acme.Invoice']);
     expect(dataClasses).toHaveBeenCalledWith('/work/demo');
   });
@@ -46,7 +55,7 @@ describe('projectDataClasses', () => {
   test('none without the API of the Designer, or while its engine cannot answer', async () => {
     await expect(projectDataClasses('/work/demo')).rejects.toThrow('New DMN Rule needs a newer Designer');
     const notRunning = new Error('The Axon Ivy Engine is not running yet.');
-    vi.mocked(designerApi).mockResolvedValue({ onDidChangeSelectedElement: vi.fn(), dataClasses: () => Promise.reject(notRunning) });
+    vi.mocked(designerApi).mockResolvedValue(designer(() => Promise.reject(notRunning)));
     await expect(projectDataClasses('/work/demo')).rejects.toBe(notRunning);
   });
 });

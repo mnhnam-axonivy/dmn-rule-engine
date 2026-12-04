@@ -2,10 +2,48 @@ import type { NotificationType } from 'vscode-messenger-common';
 
 // keep in sync with extension/src/rule-mapping/rule-mapping-protocol.ts
 
-/** A Business Rule Task as its process file has it: the decision it evaluates and the objects of its mapping. */
-export type RuleTask = { pid: string; name: string; decision?: string; inputObject?: string; outputObject?: string };
+export type ProblemCode = 'noObject' | 'noField' | 'notAField' | 'objectNotAField' | 'wrongType' | 'missingComponent' | 'notInModel';
+export type Problem = { severity: 'error' | 'warning'; code: ProblemCode; params: Record<string, string> };
 
-export type ViewState = { kind: 'noDesigner' } | { kind: 'noRuleTask' } | { kind: 'ruleTask'; process: string; task: RuleTask };
+/**
+ * Where an input comes from or a result goes without a mapping of its own: the field of its name, the object itself, the
+ * field named like its decision for the whole result, or the fields named like the entries of a structure; a calculation
+ * cannot be checked here; without an object, a result is not written.
+ */
+export type Fallback =
+  { kind: 'field' | 'itself' | 'whole' | 'entries' | 'calculation'; target: string } | { kind: 'notWritten' } | { kind: 'none' };
+
+/** An input or a result: its own mapping under its configuration key, or the empty text. */
+export type MappingRow = { key: string; name: string; type: string; value: string; fallback: Fallback; problems: Problem[] };
+
+export type ViewMessageCode = 'noDecision' | 'noModel' | 'noDecisionInModel' | 'unreadableModel';
+
+export type MappingView = {
+  name: string;
+  process: string;
+  pid: string;
+  /** The decision the task evaluates, e.g. invoice-discount#invoice_discount; empty if it has none. */
+  decision: string;
+  inputObject: string;
+  outputObject: string;
+  readonly: boolean;
+  inputs: MappingRow[];
+  results: MappingRow[];
+  /** Field paths of the process data, as suggestions. */
+  fields: string[];
+  message?: { code: ViewMessageCode; params: Record<string, string> };
+};
+
+export type ViewState =
+  | { kind: 'noRuleTask' }
+  | { kind: 'noDesigner' }
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | { kind: 'mapping'; view: MappingView };
+
+/** A mapping of its own: an empty value removes it. */
+export type MappingChange = { key: string; value: string };
 
 export const StateNotification: NotificationType<ViewState> = { method: 'ruleMapping/state' };
 export const ReadyNotification: NotificationType<void> = { method: 'ruleMapping/ready' };
+export const SetMappingNotification: NotificationType<MappingChange> = { method: 'ruleMapping/set' };
