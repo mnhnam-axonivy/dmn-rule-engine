@@ -1,6 +1,6 @@
 import type { FeelType } from '../dmn/dmn-generator';
 
-// A java.lang or java.math type is named without its package, as the engine names it (see data-class-file.ts); other types keep it.
+// A java.lang or java.math type, or one of Ivy, is named without its package, as the engine names it; other types keep it.
 // The values of a Java object; its lists and data classes are resolved in java-objects.ts.
 const DMN_TYPES = new Map<string, FeelType>([
   ['String', 'string'],

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { DataClass } from '../data-classes/data-class-file';
+import type { DataClass } from '../data-classes/data-class';
 import { pageDataClasses, ruleDmn, simpleTypeName } from './page-data';
 
 const dataClass = (namespace: string, name: string, fields: [string, string][]): DataClass => ({

@@ -2,7 +2,7 @@ import { commands, window, type ExtensionContext } from 'vscode';
 import { Messenger } from 'vscode-messenger';
 import { NEW_DMN_RULE_COMMAND, newDmnRule } from './new-dmn-rule';
 import { openDmnRulePage } from './page/dmn-rule-page';
-import { designerApi } from './rule-mapping/designer';
+import { designerApi } from './designer';
 import { RULE_MAPPING_VIEW, RuleMappingView } from './rule-mapping/rule-mapping-view';
 
 export const activate = (context: ExtensionContext) => {
