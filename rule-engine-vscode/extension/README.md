@@ -10,6 +10,10 @@ The Axon Ivy Designer extension (`axonivy.vscode-designer-14`): this extension a
 
 **Axon Ivy > New > New DMN Rule** in the menu of a file of a project, or **Axon Ivy: New DMN Rule** in the command palette, asks for the project and a name, writes `dmn/<name>.dmn` with a default table and opens a page to choose a data class as input and one as output. **Create decision table** writes the table from their fields; **Skip** keeps the default one. The rule file opens when the page closes. The name follows the rule of the Designer for artifact ids, e.g. `member-discount`.
 
+## Rule Mapping
+
+Selecting a Business Rule Task in a process opens the **Rule Mapping** view in the panel: the task, its decision and the objects of its inputs and results, read from the process file. The mapping table is a mock for now. The view needs a Designer that shares its selected element with other extensions.
+
 ## The decision table
 
 A DMN 1.5 file with one decision table, hit policy FIRST and a placeholder row:

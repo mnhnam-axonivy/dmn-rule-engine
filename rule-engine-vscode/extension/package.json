@@ -23,7 +23,9 @@
   "extensionDependencies": [
     "axonivy.vscode-designer-14"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onCustomEditor:ivy.glspDiagram"
+  ],
   "contributes": {
     "commands": [
       {
@@ -44,6 +46,25 @@
         {
           "command": "dmnRuleEngine.newDmnRule",
           "when": "ivy:hasIvyProjects"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "dmnRuleEngine",
+          "title": "%viewsContainer.dmnRuleEngine%",
+          "icon": "assets/rule-mapping.svg"
+        }
+      ]
+    },
+    "views": {
+      "dmnRuleEngine": [
+        {
+          "type": "webview",
+          "id": "dmnRuleEngine.ruleMapping",
+          "name": "%view.ruleMapping%",
+          "icon": "assets/rule-mapping.svg"
         }
       ]
     }

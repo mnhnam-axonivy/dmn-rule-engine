@@ -1,0 +1,18 @@
+{
+  "decision": "デシジョン",
+  "inputColumn": "入力",
+  "inputObject": "入力元",
+  "inputs": "入力",
+  "location": "{{- process}} · {{- pid}}",
+  "mock": "プレビュー",
+  "mockInfo": "このビューのプレビューです。行は例であり、デシジョンの入力と結果ではありません。まだ何も保存されません。",
+  "noDesigner": "Axon Ivy Designer が選択した要素を共有していません。このビューには新しい Designer が必要です。",
+  "noRuleTask": "プロセスで Business Rule Task を選択すると、その入力と結果がプロセスデータにどうマッピングされるかが表示されます。",
+  "notSet": "未設定",
+  "outputObject": "結果の出力先",
+  "processData": "プロセスデータ",
+  "resultColumn": "結果",
+  "results": "結果",
+  "ruleTask": "Business Rule Task",
+  "type": "型"
+}
