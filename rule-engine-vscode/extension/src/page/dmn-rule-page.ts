@@ -1,7 +1,6 @@
 import { commands, type ExtensionContext, l10n, Uri, ViewColumn, window, workspace } from 'vscode';
 import type { Messenger } from 'vscode-messenger';
 import { projectDataClasses } from '../data-classes/project-data-classes';
-import { ivyProjects } from '../ivy-projects';
 import { pageDataClasses, ruleDmn } from './page-data';
 import { ApplyRequest, PageDataRequest, SkipNotification } from './page-protocol';
 import { createWebViewContent, webviewRoot } from './webview-helper';
@@ -18,7 +17,7 @@ export const openDmnRulePage = (context: ExtensionContext, messenger: Messenger,
     localResourceRoots: [root]
   });
   const fromPage = { sender: messenger.registerWebviewPanel(panel) };
-  const dataClasses = async () => projectDataClasses(rule.project, await ivyProjects());
+  const dataClasses = () => projectDataClasses(rule.project);
   const handlers = [
     messenger.onRequest(PageDataRequest, async () => ({ model: rule.model, dataClasses: pageDataClasses(await dataClasses()) }), fromPage),
     messenger.onRequest(

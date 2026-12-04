@@ -106,6 +106,13 @@ class RuleEngineJitTest {
         .resolve("rule-engine-vscode/extension/src/dmn/fixtures").resolve(name));
   }
 
+  /** @return the number of the input column of the label: its place follows the order of the fields */
+  private static int inputColumn(String dmn, String label) {
+    var column = Pattern.compile("<input id=\"_table_input_(\\d+)\" label=\"" + Pattern.quote(label) + "\"").matcher(dmn);
+    assertThat(column.find()).as("the input column " + label).isTrue();
+    return Integer.parseInt(column.group(1));
+  }
+
   /** The generated rule reads every type: dates, times, nested data classes and lists. */
   @Test
   void filesOfNewDmnRule_runInTheConnector(BpmClient client) throws IOException {
@@ -115,7 +122,8 @@ class RuleEngineJitTest {
             + " + \" tags, \" + testData.positions[2].city + \", opens \" + string(testData.openingTime)"),
         2, "testData.amount + count(testData.labels) + (if testData.customer.vip then 0.5 else 0)"),
         3, "date(testData.orderedAt) + duration(\"P30D\")")
-        .replaceFirst("(<inputEntry id=\"_rule_input_13\">\\s*<text>)-(</text>)", "$1&gt;= date(&quot;2026-12-01&quot;)$2");
+        .replaceFirst("(<inputEntry id=\"_rule_input_" + inputColumn(generated, "testData.orderDate") + "\">\\s*<text>)-(</text>)",
+            "$1&gt;= date(&quot;2026-12-01&quot;)$2");
     assertThat(dmn).as("the rule of the test, in the place of the placeholder").doesNotContain("<text>null</text>")
         .contains("&gt;= date(&quot;2026-12-01&quot;)").isNotEqualTo(generated);
     assertThat(RuleEngine.client().validate(dmn).messages()).extracting(Message::severity).doesNotContain(Message.ERROR);

@@ -4,7 +4,7 @@ DMN rules for Axon Ivy projects, next to the Axon Ivy Designer: **New DMN Rule**
 
 ## Requirements
 
-The Axon Ivy Designer extension (`axonivy.vscode-designer-14`): this extension adds to its menus.
+The Axon Ivy Designer extension (`axonivy.vscode-designer-14`): this extension adds to its menus. New DMN Rule reads the data classes that its engine compiled, and the Rule Mapping view follows its selection: both need a Designer that shares them with other extensions.
 
 ## New DMN Rule
 
