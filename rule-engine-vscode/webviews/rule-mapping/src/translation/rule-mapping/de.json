@@ -1,0 +1,18 @@
+{
+  "decision": "Entscheidung",
+  "inputColumn": "Eingabe",
+  "inputObject": "Eingaben aus",
+  "inputs": "Eingaben",
+  "location": "{{- process}} · {{- pid}}",
+  "mock": "Vorschau",
+  "mockInfo": "Eine Vorschau dieser Ansicht: Die Zeilen sind Beispiele, nicht die Eingaben und Ergebnisse der Entscheidung, und noch wird nichts gespeichert.",
+  "noDesigner": "Der Axon Ivy Designer teilt das gewählte Element nicht mit: Diese Ansicht braucht einen neueren Designer.",
+  "noRuleTask": "Wählen Sie einen Business Rule Task in einem Prozess, um zu sehen, wie seine Eingaben und Ergebnisse den Prozessdaten zugeordnet sind.",
+  "notSet": "nicht gesetzt",
+  "outputObject": "Ergebnisse nach",
+  "processData": "Prozessdaten",
+  "resultColumn": "Ergebnis",
+  "results": "Ergebnisse",
+  "ruleTask": "Business Rule Task",
+  "type": "Typ"
+}

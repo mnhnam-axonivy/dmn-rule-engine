@@ -2,5 +2,7 @@
   "extension.displayName": "Axon Ivy DMN-Regeln",
   "extension.description": "DMN-Regeln für Axon Ivy-Projekte: Entscheidungstabellen aus den Datenklassen eines Projekts.",
   "command.newDmnRule": "Neue DMN-Regel erstellen",
-  "category.axonIvy": "Axon Ivy"
+  "category.axonIvy": "Axon Ivy",
+  "viewsContainer.dmnRuleEngine": "DMN-Regeln",
+  "view.ruleMapping": "Regelzuordnung"
 }
