@@ -6,5 +6,6 @@
   "Enter a rule name, e.g. member-discount": "ルール名を入力してください (例: member-discount)",
   "DMN Rule {0}": "DMN ルール {0}",
   "{0} has no field that can be a column of a decision table.": "{0} には、デシジョンテーブルの列にできるフィールドがありません。",
-  "The Axon Ivy Designer does not share the data classes of its engine: New DMN Rule needs a newer Designer.": "Axon Ivy Designer がエンジンのデータクラスを共有していません。新しい DMN ルールには新しい Designer が必要です。"
+  "The Axon Ivy Designer does not share the data classes of its engine: New DMN Rule needs a newer Designer.": "Axon Ivy Designer がエンジンのデータクラスを共有していません。新しい DMN ルールには新しい Designer が必要です。",
+  "Cannot save the mapping: {0}": "マッピングを保存できません: {0}"
 }

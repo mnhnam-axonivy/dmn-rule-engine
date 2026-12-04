@@ -16,10 +16,9 @@ export const activate = (context: ExtensionContext) => {
     ruleMapping
   );
   void designerApi().then(api => {
+    ruleMapping.setDesigner(api);
     if (api) {
       context.subscriptions.push(api.onDidChangeSelectedElement(element => ruleMapping.select(element)));
-    } else {
-      ruleMapping.noDesigner();
     }
   });
 };

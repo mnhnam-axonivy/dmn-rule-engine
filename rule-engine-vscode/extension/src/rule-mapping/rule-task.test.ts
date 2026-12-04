@@ -1,43 +1,30 @@
 import { describe, expect, test } from 'vitest';
-import { elementId, findRuleTask, RULE_TASK_CLASS } from './rule-task';
-
-const ruleTask = (id: string, userConfig: Record<string, string>) => ({
-  id,
-  type: 'ProgramInterface',
-  name: ['Business Rule Task', 'discount'],
-  config: { javaClass: RULE_TASK_CLASS, userConfig }
-});
+import { elementId, elementName } from './rule-task';
 
 const process = {
   id: '19A8D1C0FFEE00A1',
   elements: [
     { id: 'f0', type: 'RequestStart', name: 'start' },
-    ruleTask('f5', { decision: 'discount#discount', input: 'in.order', output: ' ' }),
-    { id: 'f6', type: 'ProgramInterface', name: 'other', config: { javaClass: 'com.acme.Other' } },
-    { id: 'S10', type: 'EmbeddedProcess', name: 'sub', elements: [ruleTask('S10-f3', {})] }
+    { id: 'f5', type: 'ProgramInterface', name: ['Business Rule Task', 'discount'] },
+    { id: 'f6', type: 'Script' },
+    { id: 'S10', type: 'EmbeddedProcess', name: 'sub', elements: [{ id: 'S10-f3', name: 'inner' }] }
   ]
 };
 
-describe('findRuleTask', () => {
-  test('the Business Rule Task of the pid, with its decision and objects', () => {
-    expect(findRuleTask(process, '19A8D1C0FFEE00A1-f5')).toEqual({
-      pid: '19A8D1C0FFEE00A1-f5',
-      name: 'Business Rule Task discount',
-      decision: 'discount#discount',
-      inputObject: 'in.order',
-      outputObject: undefined
-    });
+describe('elementName', () => {
+  test('the name of the element of the pid, its lines joined', () => {
+    expect(elementName(process, '19A8D1C0FFEE00A1-f5')).toBe('Business Rule Task discount');
+    expect(elementName(process, '19A8D1C0FFEE00A1-f0')).toBe('start');
+    expect(elementName(process, '19A8D1C0FFEE00A1-f6')).toBe('');
   });
 
   test('in an embedded sub process', () => {
-    expect(findRuleTask(process, '19A8D1C0FFEE00A1-S10-f3')).toMatchObject({ pid: '19A8D1C0FFEE00A1-S10-f3', decision: undefined });
+    expect(elementName(process, '19A8D1C0FFEE00A1-S10-f3')).toBe('inner');
   });
 
-  test('no other element', () => {
-    expect(findRuleTask(process, '19A8D1C0FFEE00A1-f0')).toBeUndefined();
-    expect(findRuleTask(process, '19A8D1C0FFEE00A1-f6')).toBeUndefined();
-    expect(findRuleTask(process, '19A8D1C0FFEE00A1-f99')).toBeUndefined();
-    expect(findRuleTask(undefined, '19A8D1C0FFEE00A1-f5')).toBeUndefined();
+  test('no element of another pid', () => {
+    expect(elementName(process, '19A8D1C0FFEE00A1-f99')).toBeUndefined();
+    expect(elementName(undefined, '19A8D1C0FFEE00A1-f5')).toBeUndefined();
   });
 });
 
