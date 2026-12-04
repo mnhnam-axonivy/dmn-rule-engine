@@ -6,8 +6,8 @@ engine of Apache KIE: inside the Axon Ivy Engine, or an external one at a URL.
 
 The Axon Ivy Rules Engine is based on Kogito and Drools from the open source project Apache KIE.
 
-- **Business Rule Task**: a process element that evaluates a decision with your process data. Its mask maps each
-  input and each result of the decision to process data.
+- **Business Rule Task**: a process element that evaluates a decision with your process data. Its mask names the
+  object the inputs come from and the object the results go to; inputs and results find their fields by name.
 - **Rules change without deployment**: with a JIT executor, a new version of a model is live with the next
   evaluation. Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
 - **Start from your process data**: New DMN Rule in the menu of a project generates a ready-to-edit `.dmn` file from
@@ -27,7 +27,7 @@ Start `InvoicePricingDemo/start.ivp`: an invoice with six lines. Its discount an
 | Part | What it shows |
 | --- | --- |
 | Dialog `InvoicePricingDialog` | The customer, the customer tier and six lines with their categories. **Apply rules** shows the order amount, both discounts with their reasons and the total, and the table of the version that decided, with the rule that matched marked. |
-| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. The Business Rule Task gives `in.invoice`, its lines included, to the one input `invoice`, and maps the columns of the result to `discountPercent`, `discountReason`, `specialDiscountPercent` and `specialDiscountReason` of `in.invoice`. A Script applies both discounts. An error comes back in `errorCode` and `errorMessage`. |
+| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. The Business Rule Task reads its inputs from `in.invoice` and maps the result to `in.invoice`: the one input `invoice` is `in.invoice` itself, its lines included, and the columns of the result fill `discountPercent`, `discountReason`, `specialDiscountPercent` and `specialDiscountReason` by their names. A Script applies both discounts. An error comes back in `errorCode` and `errorMessage`. |
 | `dmn/invoice-discount.dmn` | The decision table `invoice_discount`, hit policy FIRST, as New DMN Rule wrote it and then narrowed to the columns the rules read: `invoice.customerTier`, `invoice.orderAmount`, and two that compute their values from the lines in FEEL, `count(invoice.lines[category = "Accessories"])` and `count(distinct values(invoice.lines.category))`. Its 16 rules give the discount by tier and order amount, and the special discount: 1 % for Gold customers with 3 or more accessory lines, 0.5 % for 4 categories. |
 
 Try this on the page:
@@ -84,20 +84,27 @@ The variables of the connector, in the variables of your application:
    [Create a DMN rule from your data classes](#4-create-a-dmn-rule-from-your-data-classes).
 2. Add the element **BusinessRuleTask** from *Extensions › Program Elements* to your process.
 3. Select the decision in the dropdown **DMN decision**. It lists every `.dmn` file of the project and its decisions.
-4. Map its inputs and results: each one is a row with its name, its type below it and a script field.
+4. Choose the object the inputs come from and the object the results go to. Inputs and results find the fields of
+   these objects by their names, as **Map result to** does in Smart Workflow.
 
-| Group | Row | Meaning |
+| Group | Field | Meaning |
 | --- | --- | --- |
 | Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
-| Input | One per input the decision needs | The process data the input reads: a field like `in.invoice.orderAmount`, or a calculation like `in.total * 2`. Every input needs one. |
-| Output | One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a row. |
+| Input | Read inputs from | The object the decision reads: a field like `in.invoice`, `in` itself, or a calculation. Each input reads the field of the object with its name: the input `orderAmount` reads `in.invoice.orderAmount`. A decision with one input reads the object itself if it has no such field: the input `invoice` that New DMN Rule creates reads `in.invoice`. |
+| Output | Map result to | The object the results fill: a field like `in.invoice`, or `in` itself. The result of a decision fills the field named like the decision. Else a structure, e.g. the row of a table with several output columns, fills the fields named like its columns, and the other fields of the object keep their values. Else the result of the only decision is the object itself, e.g. a number for `in.invoice.discountPercent`, or a list. Empty: the results are not written. |
 
-The mask shows the rows of every decision of the project: the inscription API builds the mask without the
-configuration of the element. Map the rows of the decision you selected.
+The mask is the same for every decision: the inscription API builds it without the configuration of the element, and
+the names do the mapping.
 
-An element that maps nothing of its decision, for example one saved before its mask had a mapping, finds the fields
-by name as before: an input `customerTier` reads the field `customerTier` of the process data, also of a nested data
-class, and a result fills the field with its name. The Runtime Log says so; map the element to end it.
+Before it calls the DMN engine, the Business Rule Task checks the objects against the model. An input or a result
+without a field of its name is the BPMN error `rule:engine:mapping`, and so is a structure or a list of the model that
+its field cannot hold: a field the model needs that the data class lacks, or that has another type. A field of the data
+class that the model does not have is a warning in the Runtime Log, once per element, e.g. after the data class got a
+new field.
+
+An element that chooses no object, for example one saved before its mask had them, finds the fields by name in the
+whole process data as before: an input `customerTier` reads the field `customerTier` of the process data, also of a
+nested data class, and a result fills the field with its name. The Runtime Log says so; choose the objects to end it.
 
 **Types.** This version maps these types, in both directions:
 
@@ -127,7 +134,7 @@ a list.
 | Where | What is checked |
 | --- | --- |
 | New DMN Rule | The same types: a field of another type, e.g. a Duration or an enum, is left out of the table. |
-| The mask of the Business Rule Task | An input or a result of another type says *not supported* in its tooltip, and so does its decision in the dropdown. A text, a number and a truth value require process data of their type. |
+| The mask of the Business Rule Task | A decision with an input or a result of another type says *not supported* in the dropdown. |
 | A run of the Business Rule Task | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). Process data of another type than its input, e.g. a text where the model declares a number, also in a component of a data class, a component that the data class lacks, and a field of another type raise `rule:engine:mapping`, with the place of the value. |
 | The Portal and the editor | **Check** reports the types that are not supported; such a model is not saved and not activated. |
 
@@ -147,7 +154,7 @@ catches all of them.
 | `rule:engine:timeout` | The DMN engine did not answer within `RuleEngine.TimeoutSeconds`. |
 | `rule:engine:unreachable` | No DMN engine: the external engine at `RuleEngine.Url` does not answer, or the application has neither `rule-engine-jit` nor `RuleEngine.Url`. |
 | `rule:engine:dmn` | Unknown model, no active version, unknown decision, invalid DMN file, a DMN file with a type that is not supported, failed evaluation. The error attribute `ruleEngineCode` holds the code, e.g. `NO_ACTIVE_VERSION`. |
-| `rule:engine:mapping` | No decision selected, an input has no process data, a result does not fit its field, or process data or a field has a type that is not supported. |
+| `rule:engine:mapping` | No decision selected, no object for the inputs, an input or a result without a field of its name, a result that does not fit its field, or process data or a field of a type that is not supported. |
 
 ### 4. Create a DMN rule from your data classes
 
@@ -161,9 +168,9 @@ With the VS Code extension in `rule-engine-vscode` of this repository, beside th
    **Create decision table** writes the table from their fields; **Skip** keeps the default table, a text in and a
    text out, to rename.
 3. Write your rules above the placeholder rule, in the DMN editor.
-4. Select the decision in a Business Rule Task and map its inputs and results: the input, e.g. `invoice`, to process
-   data of the input data class, e.g. `in.invoice`, and each column of the result to a field, e.g.
-   `in.invoice.discountPercent`.
+4. Select the decision in a Business Rule Task. Read its inputs from process data of the input data class, e.g.
+   `in.invoice`, and map its result to an object with the fields of the output data class, e.g. `in.invoice` too: each
+   column fills the field with its name.
 
 The input data class is one input of the model, e.g. `invoice`, with a column per value down through the data
 classes it contains: `invoice.customer.tier`. The output data class types the result of the decision, with a column

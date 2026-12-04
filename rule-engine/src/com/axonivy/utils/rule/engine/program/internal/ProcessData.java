@@ -41,9 +41,13 @@ class ProcessData {
     return data == null ? null : data.getClass();
   }
 
-  /** @return the declared type of a field path like <code>in.order.discount</code>, empty for anything else */
+  /**
+   * @return the declared type of a field path like <code>in.order.discount</code>, or of the process data itself,
+   *         <code>in</code>; empty for anything else
+   */
   Optional<Type> fieldType(String expression) {
-    return data != null && isFieldPath(expression) ? FieldLocator.typeOf(type(), expression) : Optional.empty();
+    boolean field = VARIABLE.equals(expression) || isFieldPath(expression);
+    return data != null && field ? FieldLocator.typeOf(type(), expression) : Optional.empty();
   }
 
   /**
@@ -62,6 +66,9 @@ class ProcessData {
 
   /** @return the value of a field or of a calculation, as the process data has it */
   Object value(String expression) {
+    if (VARIABLE.equals(expression)) {
+      return data;
+    }
     if (isFieldPath(expression)) {
       var value = FieldLocator.read(data, expression);
       if (value.isPresent()) {

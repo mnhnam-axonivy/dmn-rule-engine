@@ -47,8 +47,8 @@ public class RuleTaskExecutor {
   }
 
   private interface Logs {
-    String BY_NAME = "The Business Rule Task '%s' maps none of the inputs and results of %s: it finds them by name in "
-        + "the process data, as before. Map them in its mask.";
+    String BY_NAME = "The Business Rule Task '%s' chooses no object for the inputs and results of %s: it finds them "
+        + "by name in the process data, as before. Choose the objects in its mask.";
     String VERSION_NOT_REMEMBERED = "Rule engine: version %s of model '%s' not stored on the case: %s";
   }
 
@@ -116,20 +116,21 @@ public class RuleTaskExecutor {
     refuseUnsupportedTypes(selection, info, inputs);
     var inputMapping = new InputMapping(element, selection);
     var resultMapping = new ResultMapping(element, selection, info);
-    boolean byName = !inputMapping.mapsAny(inputs) && !resultMapping.mapsAny();
+    boolean byName = !inputMapping.mapped() && !resultMapping.mapped();
     if (byName) {
       Ivy.log().warn(Logs.BY_NAME.formatted(element.name(), selection.described()));
     }
     var types = info.inputMappedTypes();
     var input = byName ? NameMapping.input(inputs, types, data, selection.described(), element.name())
         : inputMapping.read(inputs, types, data);
+    var targets = byName || data.type() == null ? List.<ResultMapping.Target>of() : resultMapping.targets(data);
     EvaluateResponse response = evaluation.apply(input);
     if (data.type() != null) {
       var results = selectedResults(response, selection);
       if (byName) {
         NameMapping.results(results, data);
       } else {
-        resultMapping.write(results, data);
+        resultMapping.write(targets, results, data);
       }
     }
     return response;

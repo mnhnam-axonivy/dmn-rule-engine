@@ -12,6 +12,7 @@ import com.axonivy.utils.rule.engine.program.internal.RuleErrors;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskExecutor;
 import com.axonivy.utils.rule.engine.test.Address;
 import com.axonivy.utils.rule.engine.test.Customer;
+import com.axonivy.utils.rule.engine.test.Recommendation;
 import com.axonivy.utils.rule.engine.test.Segment;
 import com.axonivy.utils.rule.engine.test.TestData;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
@@ -44,9 +45,10 @@ class TestBusinessRuleTask {
     fixture.var(Var.TIMEOUT_SECONDS, "10");
   }
 
+  /** The element reads the inputs from in and maps the result to in. */
   @Test
-  void inputsAndResults_goToTheMappedFields(BpmClient client) {
-    TestStore.store("mock-discount", "discount:number", "amount:number", "name", "city", "vip:boolean");
+  void inputsAndResults_goToTheFieldsWithTheirNames(BpmClient client) {
+    TestStore.store("mock-discount", "discount:number", "amount:number", "type");
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":12.5}"));
 
     var execution = execute(client, "mockDiscount", sampleData());
@@ -61,14 +63,12 @@ class TestBusinessRuleTask {
         .isEqualTo(VersionStore.current().content("mock-discount", 1));
     JsonNode input = call.input();
     assertThat(input.get("amount").asInt()).as("in.amount").isEqualTo(1500);
-    assertThat(input.get("name").asString()).as("in.customer.name").isEqualTo("Jane Doe");
-    assertThat(input.get("city").asString()).as("in.customer.address.city").isEqualTo("Zug");
-    assertThat(input.get("vip").asBoolean()).as("in.customer.vip").isTrue();
+    assertThat(input.get("type").asString()).as("in.type").isEqualTo("Silver");
   }
 
   @Test
   void fieldsThatAreNotSet_areSentAsNull(BpmClient client) {
-    TestStore.store("mock-discount", "discount:number", "amount:number", "name", "city");
+    TestStore.store("mock-discount", "discount:number", "amount:number", "type");
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":null}"));
     var data = new TestData();
     data.setDiscount(99);
@@ -77,34 +77,47 @@ class TestBusinessRuleTask {
 
     assertThat(result.getErrorMessage()).isNull();
     JsonNode input = MockDmnEngine.calls("evaluate").get(0).input();
-    assertThat(input.propertyNames()).containsExactlyInAnyOrder("amount", "name", "city");
+    assertThat(input.propertyNames()).containsExactlyInAnyOrder("amount", "type");
     assertThat(input.get("amount").isNull()).isTrue();
-    assertThat(input.get("name").isNull()).isTrue();
+    assertThat(input.get("type").isNull()).isTrue();
     assertThat(result.getDiscount()).as("a null result clears the field").isNull();
   }
 
+  /**
+   * The element reads the inputs from in.customer and maps the result to in.recommendation: the columns of the row
+   * fill the fields with their names, the other fields keep their values. Checked before the evaluation.
+   */
   @Test
-  void mappedInputsAndResult_useTheChosenProcessData(BpmClient client) {
-    // the element maps amount to in.purchaseAmount, name to a calculation and score to in.points
-    TestStore.store("mock-explicit", "score:number", "amount:number", "name");
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"score\":42}"));
+  void objectsOfTheElement_giveTheInputs_andTakeTheResults_byName(BpmClient client) {
+    storeOffer(List.of("product", "score:number"), "name", "age:number");
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offer\":{\"product\":\"Lamp\",\"score\":0.5}}"));
     var data = sampleData();
-    data.setPurchaseAmount(2500);
+    data.setRecommendation(recommendation("Desk"));
 
     TestData result = run(client, "mapped", data);
 
     assertThat(result.getErrorMessage()).isNull();
     JsonNode input = MockDmnEngine.calls("evaluate").get(0).input();
-    assertThat(input.get("amount").asInt()).as("chosen: in.purchaseAmount, not in.amount").isEqualTo(2500);
-    assertThat(input.get("name").asString()).as("chosen: a calculation").isEqualTo("Jane Doe (GOLD)");
-    assertThat(result.getPoints()).as("the result 'score' fills the chosen in.points").isEqualTo(42);
+    assertThat(input.get("name").asString()).as("in.customer.name").isEqualTo("Jane Doe");
+    assertThat(input.get("age").asInt()).as("in.customer.age").isEqualTo(41);
+    assertThat(result.getRecommendation().getProduct()).isEqualTo("Lamp");
+    assertThat(result.getRecommendation().getScore()).isEqualTo(0.5);
+    assertThat(result.getRecommendation().getValidUntil()).as("no column of its name: kept").isEqualTo(new Date(2027, 1, 31));
+
+    storeOffer(List.of("product", "rating:number"), "name");
+    assertThat(mappingError(client, "mapped")).contains("The object in.recommendation has no field for the result(s) "
+        + "[rating] of the decision 'offer' in model 'mock-explicit'");
+    storeOffer(List.of("product", "score:number"), "name", "city");
+    assertThat(mappingError(client, "mapped")).contains("The object in.customer has no field for the input(s) [city]");
+    assertThat(MockDmnEngine.calls("evaluate")).hasSize(1);
   }
 
   @Test
-  void wholeModel_everyResultGoesToItsField(BpmClient client) {
-    TestStore.store("mock-all", "any", "amount:number");
+  void wholeModel_everyResultGoesToTheFieldWithItsName(BpmClient client) {
+    TestStore.store("mock-all", decisions("mock-all", "approved:boolean", "nextStep", "points:number"), VersionSource.API,
+        null);
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results(
-        "{\"approved\":true,\"nextStep\":\"Route to CFO\",\"points\":3,\"discount\":10,\"type\":\"Gold\"}"));
+        "{\"approved\":true,\"nextStep\":\"Route to CFO\",\"points\":3,\"type\":\"Gold\"}"));
 
     TestData result = run(client, "wholeModel", sampleData());
 
@@ -112,22 +125,22 @@ class TestBusinessRuleTask {
     assertThat(result.getApproved()).as("truth value").isTrue();
     assertThat(result.getNextStep()).as("text").isEqualTo("Route to CFO");
     assertThat(result.getPoints()).as("number as Integer").isEqualTo(3);
-    assertThat(result.getDiscount().intValue()).as("number").isEqualTo(10);
-    assertThat(result.getType()).as("no field chosen: not written, though in.type has its name").isEqualTo("Silver");
+    assertThat(result.getType()).as("no decision of the model: not written, though in.type has its name")
+        .isEqualTo("Silver");
   }
 
-  /** The whole decision is no row of the mask, so a column with its name is just a column. */
+  /** A field named like the decision takes its whole row, not a field per column. */
   @Test
-  void columnNamedLikeItsDecision_fillsItsOwnField(BpmClient client) {
-    TestStore.store("mock-columns", TestStore.dmn("mock-columns", "discount", List.of("discount:number", "reason"), "amount:number"),
-        VersionSource.API, null);
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":{\"discount\":5,\"reason\":\"Gold customer\"}}"));
+  void fieldNamedLikeTheDecision_takesItsWholeRow(BpmClient client) {
+    TestStore.store("mock-columns", TestStore.dmn("mock-columns", "recommendation", List.of("product", "score:number"),
+        "amount:number"), VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"recommendation\":{\"product\":\"Lamp\",\"score\":0.5}}"));
 
     TestData result = run(client, "columns", sampleData());
 
     assertThat(result.getErrorMessage()).isNull();
-    assertThat(result.getDiscount().intValue()).as("the column discount").isEqualTo(5);
-    assertThat(result.getNextStep()).as("the column reason").isEqualTo("Gold customer");
+    assertThat(result.getRecommendation().getProduct()).isEqualTo("Lamp");
+    assertThat(result.getRecommendation().getScore()).isEqualTo(0.5);
   }
 
   /** Here a duration, also inside a structure. */
@@ -188,7 +201,20 @@ class TestBusinessRuleTask {
     assertThat(result.getPositions()).singleElement().extracting(Address::getCity).isEqualTo("Basel");
   }
 
-  /** Hit policy COLLECT. */
+  /** A structure of the model must fit the data class of its field: checked before the evaluation. */
+  @Test
+  void resultStructure_thatDoesNotFitItsField_raisesMappingError(BpmClient client) {
+    TestStore.store("mock-results", TestStore.withTypes(TestStore.dmn("mock-results", "results",
+        List.of("dueDate:date", "recommendation:tRecommendation"), "amount:number"),
+        TestStore.structure("tRecommendation", "product", "rating:number")), VersionSource.API, null);
+
+    assertThat(mappingError(client, "typedResults"))
+        .contains("The result 'recommendation' of the decision 'results' does not fit in.recommendation")
+        .contains("the data class Recommendation has no field 'rating'");
+    assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
+  }
+
+  /** Hit policy COLLECT: the element maps the result to the list in.positions itself. */
   @Test
   void rowsOfEveryMatchingRule_fillAListOfDataClasses(BpmClient client) {
     String table = TestStore.dmn("mock-collect", "offices", List.of("city", "country"), "amount:number");
@@ -204,19 +230,18 @@ class TestBusinessRuleTask {
 
   @Test
   void resultThatIsNotOneRow_raisesMappingError(BpmClient client) {
-    TestStore.store("mock-columns", TestStore.dmn("mock-columns", "discount", List.of("discount:number", "reason"), "amount:number"),
-        VersionSource.API, null);
+    storeOffer(List.of("product", "score:number"), "name");
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results(
-        "{\"discount\":[{\"discount\":5,\"reason\":\"a\"},{\"discount\":7,\"reason\":\"b\"}]}"));
+        "{\"offer\":[{\"product\":\"Lamp\",\"score\":1},{\"product\":\"Desk\",\"score\":2}]}"));
     TestData data = sampleData();
-    data.setDiscount(99);
+    data.setRecommendation(recommendation("Chair"));
 
-    TestData result = run(client, "columns", data);
+    TestData result = run(client, "mapped", data);
 
     assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("The decision 'discount' has the output columns [discount, reason]")
+    assertThat(result.getErrorMessage()).contains("The decision 'offer' has the output columns [product, score]")
         .contains("not one row");
-    assertThat(result.getDiscount().intValue()).as("the field keeps its value").isEqualTo(99);
+    assertThat(result.getRecommendation().getProduct()).as("the field keeps its value").isEqualTo("Chair");
   }
 
   /** Elements saved before the mask had a mapping. */
@@ -304,11 +329,13 @@ class TestBusinessRuleTask {
 
   @Test
   void incompleteConfiguration_raisesMappingError(BpmClient client) {
-    TestStore.store("mock-discount", "discount:number", "amount:number", "type");
+    TestStore.store("mock-discount", "discount:number", "amount:number", "rating");
+    TestStore.store("mock-slow", "slow:number", "amount:number");
 
     assertThat(mappingError(client, "unconfigured")).contains("No decision selected");
-    assertThat(mappingError(client, "mockDiscount")).as("in.type is not taken by its name").contains("[type]")
-        .contains("Choose the process data of each input in the section Input of the Business Rule Task");
+    assertThat(mappingError(client, "mockDiscount")).contains("The object in has no field for the input(s) [rating]");
+    assertThat(mappingError(client, "timeout")).as("an object for the results, none for the inputs")
+        .contains("No object for the input(s) [amount] of the decision 'slow'");
     assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
   }
 
@@ -377,7 +404,7 @@ class TestBusinessRuleTask {
     assertThat(evaluation.dmn()).isEqualTo(VersionStore.current().content("discount", 2));
     assertThat(evaluation.input().propertyNames()).as("the inputs of the version from the Portal")
         .containsExactlyInAnyOrder("purchaseAmount", "type", "country", "city");
-    assertThat(evaluation.input().get("city").asString()).as("mapped to in.customer.address.city").isEqualTo("Zug");
+    assertThat(evaluation.input().get("city").asString()).as("found by name: in.customer.address.city").isEqualTo("Zug");
     assertThat(VersionStore.current().versions("discount")).as("the unchanged file is not stored again").hasSize(2);
   }
 
@@ -385,6 +412,28 @@ class TestBusinessRuleTask {
     TestData result = run(client, signature, sampleData());
     assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
     return result.getErrorMessage();
+  }
+
+  private static void storeOffer(List<String> columns, String... inputs) {
+    TestStore.store("mock-explicit", TestStore.dmn("mock-explicit", "offer", columns, inputs), VersionSource.API, true);
+  }
+
+  /** @return a model with a decision per name, each reading the input amount */
+  private static String decisions(String model, String... decisions) {
+    String dmn = TestStore.dmn(model, decisions[0], "amount:number");
+    for (String decision : List.of(decisions).subList(1, decisions.length)) {
+      String other = TestStore.dmn(model, decision, "amount:number");
+      String element = other.substring(other.indexOf("  <decision "), other.indexOf("</decision>") + "</decision>".length());
+      dmn = dmn.replace("</definitions>", element + "\n</definitions>");
+    }
+    return dmn;
+  }
+
+  private static Recommendation recommendation(String product) {
+    var recommendation = new Recommendation();
+    recommendation.setProduct(product);
+    recommendation.setValidUntil(new Date(2027, 1, 31));
+    return recommendation;
   }
 
   private static void storeCustomer(String structure) {

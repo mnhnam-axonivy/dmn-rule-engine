@@ -89,6 +89,16 @@ public final class FieldLocator {
     return Optional.of(type);
   }
 
+  /** @return the declared type of the field of that name of a data class, empty if it has none */
+  public static Optional<Type> fieldType(Type owner, String name) {
+    return BeanProperties.find(rawType(owner), name).map(BeanProperties.Property::type);
+  }
+
+  /** @return the value of the field of that name of an object, null if it has none */
+  public static Object fieldValue(Object owner, String name) {
+    return BeanProperties.find(owner.getClass(), name).map(property -> property.read(owner)).orElse(null);
+  }
+
   /**
    * Reads a field without touching the process data: a nested object that is not set gives null,
    * it is not created on the way.

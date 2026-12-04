@@ -249,7 +249,7 @@ public final class ValueConverter {
   }
 
   /** @return whether a field of the type can take a result: a value, a data class or a list of them */
-  private static boolean isMapped(Type type) {
+  static boolean isMapped(Type type) {
     Class<?> raw = rawType(type);
     if (Collection.class.isAssignableFrom(raw)) {
       return type instanceof ParameterizedType parameterized && isMapped(parameterized.getActualTypeArguments()[0]);
@@ -258,7 +258,7 @@ public final class ValueConverter {
   }
 
   /** @return whether it is a data class of a project: no class of the JDK or of Axon Ivy, no enum, no interface */
-  private static boolean isDataClass(Class<?> type) {
+  static boolean isDataClass(Class<?> type) {
     return !type.isPrimitive() && !type.isEnum() && !type.isArray() && !type.isInterface()
         && !Modifier.isAbstract(type.getModifiers()) && !BeanProperties.isFrameworkClass(type);
   }
@@ -309,7 +309,7 @@ public final class ValueConverter {
     }
   }
 
-  private static Class<?> rawType(Type type) {
+  static Class<?> rawType(Type type) {
     if (type instanceof Class<?> raw) {
       return raw;
     }

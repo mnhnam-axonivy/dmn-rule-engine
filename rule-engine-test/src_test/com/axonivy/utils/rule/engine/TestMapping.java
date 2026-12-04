@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import com.axonivy.utils.rule.engine.mapping.DmnType;
 import com.axonivy.utils.rule.engine.mapping.FieldLocator;
 import com.axonivy.utils.rule.engine.mapping.MappedType;
+import com.axonivy.utils.rule.engine.mapping.StructureFit;
 import com.axonivy.utils.rule.engine.mapping.ValueConverter;
 import com.axonivy.utils.rule.engine.mapping.internal.BeanProperties;
 import com.axonivy.utils.rule.engine.test.Address;
@@ -129,6 +130,36 @@ class TestMapping {
     assertThatThrownBy(() -> ValueConverter.toJson(new Address(), structure("tAddress", "zip", value(DmnType.STRING))))
         .isNotInstanceOf(ValueConverter.WrongType.class)
         .hasMessage("the data class Address has no field 'zip' in 'zip'");
+  }
+
+  @Test
+  void dataClassOfAStructure_fitsIt_orSaysWhatDoesNot() throws Exception {
+    var offer = structure("tOffer", "product", value(DmnType.STRING), "score", value(DmnType.NUMBER), "validUntil",
+        value(DmnType.DATE_AND_TIME));
+    assertThat(StructureFit.of(offer, Recommendation.class)).as("a date and time fills a Date")
+        .isEqualTo(new StructureFit(List.of(), List.of()));
+
+    var partly = StructureFit.of(structure("tOffer", "product", value(DmnType.STRING)), Recommendation.class);
+    assertThat(partly.fits()).isTrue();
+    assertThat(partly.warnings()).containsExactly("the field 'score' of Recommendation is not in the model",
+        "the field 'validUntil' of Recommendation is not in the model");
+
+    var wrong = StructureFit.of(structure("tOffer", "product", value(DmnType.NUMBER), "rating", value(DmnType.NUMBER)),
+        Recommendation.class);
+    assertThat(wrong.errors()).containsExactly("'product' is a String, the model needs a number",
+        "the data class Recommendation has no field 'rating'");
+
+    var customer = structure("tCustomer", "name", value(DmnType.STRING), "address",
+        structure("tAddress", "city", value(DmnType.STRING), "zip", value(DmnType.STRING)));
+    var nested = StructureFit.of(customer, Customer.class);
+    assertThat(nested.errors()).containsExactly("the data class Address has no field 'address.zip'");
+    assertThat(nested.warnings()).as("not segment: an enum is never in a model")
+        .contains("the field 'age' of Customer is not in the model", "the field 'address.country' of Address is not in the model")
+        .noneMatch(warning -> warning.contains("segment"));
+    var addresses = new MappedType.ListOf(structure("tAddress", "city", value(DmnType.STRING)));
+    assertThat(StructureFit.of(addresses, TestData.class.getMethod("getPositions").getGenericReturnType()).warnings())
+        .containsExactly("the field 'country' of Address is not in the model");
+    assertThat(StructureFit.of(offer, String.class).errors()).containsExactly("the field is a String, the model needs a structure");
   }
 
   @Test

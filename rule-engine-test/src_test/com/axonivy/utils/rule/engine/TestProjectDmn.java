@@ -44,7 +44,6 @@ class TestProjectDmn {
     final List<String> fields = new ArrayList<>();
     final List<String> labels = new ArrayList<>();
     final Map<String, String> fieldLabels = new LinkedHashMap<>();
-    final Map<String, String> fieldHelps = new LinkedHashMap<>();
     final Map<String, Class<?>> fieldTypes = new LinkedHashMap<>();
     final Map<String, List<SelectItem>> selects = new LinkedHashMap<>();
 
@@ -73,9 +72,6 @@ class TestProjectDmn {
         }
         if (method.getName().equals("label") && args != null) {
           fieldLabels.put(key, (String) args[0]);
-        }
-        if (method.getName().equals("help") && args != null) {
-          fieldHelps.put(key, (String) args[0]);
         }
         if (method.getName().equals("requireType") && args != null) {
           fieldTypes.put(key, (Class<?>) args[0]);
@@ -252,11 +248,11 @@ class TestProjectDmn {
   }
 
   @Test
-  void inscriptionMask_listsTheDecisions_andMapsTheInputsAndResultsOfEach() {
+  void inscriptionMask_listsTheDecisions_andTheObjectsOfTheInputsAndResults() {
     var ui = new RecordingUi();
     new BusinessRuleTask().editor(ui.ui());
 
-    assertThat(ui.groups).as("the decision, the process data of its inputs and the fields of its results")
+    assertThat(ui.groups).as("the decision, the object of its inputs and the object of its results")
         .containsExactly(RuleTaskEditor.DECISION_GROUP, RuleTaskEditor.INPUT_GROUP, RuleTaskEditor.OUTPUT_GROUP);
     assertThat(ui.labels).as("a help on top of each group, instead of a remark in every row")
         .containsExactly(RuleTaskEditor.DECISION_HELP, RuleTaskEditor.INPUT_HELP, RuleTaskEditor.OUTPUT_HELP);
@@ -278,27 +274,11 @@ class TestProjectDmn {
         .as("a choice with a duration says that it is not supported").extracting(SelectItem::id)
         .contains("invoice-approval#dueDate", "invoice-approval").doesNotContain("invoice-approval#riskLevel");
 
-    String dueDate = Conf.choice("invoice-approval", "dueDate");
-    String approval = Conf.choice("invoice-approval", "approval");
-    String allOfApproval = Conf.choice("invoice-approval", null);
-    assertThat(ui.fieldLabels).as("a script field per input and result of a choice, named like it")
-        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "invoiceDate")
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "fourEyes")
-        .containsEntry(Conf.inputKey(allOfApproval, "amount"), "amount")
-        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "fourEyes");
-    assertThat(ui.fieldLabels).as("only the inputs the decision needs")
-        .doesNotContainKey(Conf.inputKey(dueDate, "amount"));
-    assertThat(ui.fields).as("each field once").doesNotHaveDuplicates();
-    assertThat(ui.fieldHelps).as("its type, the tooltip of its row; a type that is not supported says so")
-        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "date")
-        .containsEntry(Conf.inputKey(dueDate, "paymentTerm"), "days and time duration · " + RuleTaskEditor.NOT_SUPPORTED)
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "boolean")
-        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "boolean · approval");
-    assertThat(ui.fieldTypes).as("the Ivy type of the DMN type, which the Designer checks the process data against")
-        .containsEntry(Conf.inputKey("discount#discount", "purchaseAmount"), Number.class)
-        .containsEntry(Conf.inputKey("discount#discount", "type"), String.class)
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), Boolean.class)
-        .as("a Date and a LocalDate fit a date: the Designer checks neither")
-        .doesNotContainKey(Conf.inputKey(dueDate, "invoiceDate"));
+    assertThat(ui.fields).as("the same fields for every decision: one object for the inputs, one for the results")
+        .containsExactly(Conf.DECISION, Conf.INPUT, Conf.OUTPUT);
+    assertThat(ui.fieldLabels).containsEntry(Conf.INPUT, RuleTaskEditor.INPUT_LABEL)
+        .containsEntry(Conf.OUTPUT, RuleTaskEditor.OUTPUT_LABEL);
+    assertThat(ui.fieldTypes).as("any object").containsEntry(Conf.INPUT, Object.class)
+        .containsEntry(Conf.OUTPUT, Object.class);
   }
 }
