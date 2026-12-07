@@ -50,6 +50,14 @@ export type RuleTaskSource = {
 };
 
 const error = (code: Problem['code'], params: Record<string, string>): Problem => ({ severity: 'error', code, params });
+
+/** A type problem names the field it is about: the target of the row, or a component in it. */
+const located = (problems: Problem[], target: string): Problem[] =>
+  problems.map(problem =>
+    problem.code === 'wrongType'
+      ? { ...problem, params: { ...problem.params, field: problem.params.at ? `${target}.${problem.params.at}` : target } }
+      : problem
+  );
 const configured = (value?: string) => value?.trim() ?? '';
 const NONE: Fallback = { kind: 'none' };
 
@@ -77,11 +85,15 @@ const inputRow = (input: DmnVariable, single: boolean, object: MappingObject | u
     return {
       ...row,
       fallback: { kind: 'field', target: `${object.path}.${field}` },
-      problems: checkType(input.type, fieldType, info, true)
+      problems: located(checkType(input.type, fieldType, info, true), `${object.path}.${field}`)
     };
   }
   if (single) {
-    return { ...row, fallback: { kind: 'itself', target: object.path }, problems: checkType(input.type, object.type, info, true) };
+    return {
+      ...row,
+      fallback: { kind: 'itself', target: object.path },
+      problems: located(checkType(input.type, object.type, info, true), object.path)
+    };
   }
   return { ...row, fallback: NONE, problems: [error('noField', { object: object.path, field })] };
 };
@@ -116,7 +128,7 @@ const resultFallback = (
     const type = several ? fieldOf(whole.type, toFieldName(output.name), info) : whole.type;
     const target = several ? `${whole.target}.${toFieldName(output.name)}` : whole.target;
     return type
-      ? { fallback: { kind: 'whole', target }, problems: checkType(output.type, type, info) }
+      ? { fallback: { kind: 'whole', target }, problems: located(checkType(output.type, type, info), target) }
       : { fallback: NONE, problems: [error('missingComponent', { dataClass: whole.type, component: toFieldName(output.name) })] };
   }
   const type = resultType(decision);
@@ -124,13 +136,13 @@ const resultFallback = (
     if (decision.outputs.length > 1) {
       const entry = entryField(output.name);
       return entry.type
-        ? { fallback: { kind: 'field', target: entry.target }, problems: checkType(output.type, entry.type, info) }
+        ? { fallback: { kind: 'field', target: entry.target }, problems: located(checkType(output.type, entry.type, info), entry.target) }
         : { fallback: NONE, problems: [error('noField', { object: object.path, field: toFieldName(output.name) })] };
     }
-    return { fallback: { kind: 'entries', target: object.path }, problems: checkType(type, object.type, info) };
+    return { fallback: { kind: 'entries', target: object.path }, problems: located(checkType(type, object.type, info), object.path) };
   }
   if (onlyDecision && holdsItself(object.type)) {
-    return { fallback: { kind: 'itself', target: object.path }, problems: checkType(type, object.type, info) };
+    return { fallback: { kind: 'itself', target: object.path }, problems: located(checkType(type, object.type, info), object.path) };
   }
   return { fallback: NONE, problems: [error('noField', { object: object.path, field: toFieldName(decision.name) })] };
 };

@@ -21,21 +21,25 @@ import { useViewState } from './useViewState';
 
 const FIELDS = 'rule-mapping-fields';
 
-/** Where the row comes from or goes, in the object of the task. */
-const fallbackText = (t: TFunction, fallback: Fallback) => {
+/** The field the row is mapped to, found by name; empty if there is none. */
+const mappedField = (fallback: Fallback) =>
+  fallback.kind === 'field' || fallback.kind === 'itself' || fallback.kind === 'whole' || fallback.kind === 'entries'
+    ? fallback.target
+    : '';
+
+/** What an empty field means, or how the field was found if not by the name of the row. */
+const fieldHint = (t: TFunction, fallback: Fallback) => {
   switch (fallback.kind) {
-    case 'field':
-      return t('fallbackField', { target: fallback.target });
     case 'itself':
-      return t('fallbackItself', { target: fallback.target });
+      return t('hintItself');
     case 'whole':
-      return t('fallbackWhole', { target: fallback.target });
+      return t('hintWhole');
     case 'entries':
-      return t('fallbackEntries', { target: fallback.target });
+      return t('hintEntries');
     case 'calculation':
-      return t('fallbackCalculation', { target: fallback.target });
+      return t('hintCalculation', { target: fallback.target });
     case 'notWritten':
-      return t('fallbackNotWritten');
+      return t('hintNotWritten');
     default:
       return '';
   }
@@ -52,7 +56,7 @@ const problemText = (t: TFunction, { code, params }: Problem) => {
     case 'objectNotAField':
       return t('problemObjectNotAField', params);
     case 'wrongType':
-      return params.at ? t('problemWrongTypeAt', params) : t('problemWrongType', params);
+      return t('problemWrongType', params);
     case 'missingComponent':
       return t('problemMissingComponent', params);
     case 'notInModel':
@@ -137,7 +141,15 @@ const MappingTable = ({ title, column, target, rows }: { title: string; column: 
               <TableCell className='align-top text-n700'>{row.type}</TableCell>
               <TableCell>
                 <Flex direction='column' gap={1}>
-                  {row.fallback.kind !== 'none' && <code>{fallbackText(t, row.fallback)}</code>}
+                  {/* read only: the field is found by name, its type is checked */}
+                  <Input
+                    value={mappedField(row.fallback)}
+                    readOnly
+                    placeholder={fieldHint(t, row.fallback)}
+                    title={fieldHint(t, row.fallback)}
+                    aria-label={row.name}
+                    aria-invalid={row.problems.some(problem => problem.severity === 'error')}
+                  />
                   {row.problems.map(problem => (
                     <Message
                       key={`${problem.code} ${JSON.stringify(problem.params)}`}

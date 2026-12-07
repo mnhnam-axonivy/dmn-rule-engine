@@ -83,7 +83,7 @@ describe('inputs', () => {
   test('a field of another type, no object, an object without such a field, or one that is no field', () => {
     const scored = { ...info, types: { ...info.types, 'com.acme.Customer': [field('age', 'String'), field('name', 'String')] } };
     expect(mappingView(source({ input: 'in.customer' }), scored).inputs[0]?.problems).toEqual([
-      { severity: 'error', code: 'wrongType', params: { at: '', found: 'String', needed: 'number' } }
+      { severity: 'error', code: 'wrongType', params: { at: '', found: 'String', needed: 'number', field: 'in.customer.age' } }
     ]);
     expect(rows({}).inputs.map(input => input.problems[0]?.code)).toEqual(['noObject', 'noObject']);
     expect(rows({ input: 'in.recommendation' }).inputs[0]?.problems[0]).toEqual({
@@ -96,6 +96,18 @@ describe('inputs', () => {
       fallback: { kind: 'calculation', target: 'in.customer.age + 1' },
       problems: []
     });
+  });
+
+  test('a wrong type in a structure names its field', () => {
+    const typed: DmnModel = {
+      inputs: [{ name: 'customer', type: { kind: 'structure', components: [{ name: 'name', type: number }] } }],
+      decisions: [{ name: 'score', requiredInputs: ['customer'], outputs: [{ name: 'score', type: number }] }]
+    };
+    const [customer] = mappingView(source({ decision: 'scoring#score', input: 'in' }, { model: typed }), info).inputs;
+    expect(customer?.fallback).toEqual({ kind: 'field', target: 'in.customer' });
+    expect(customer?.problems.filter(problem => problem.severity === 'error')).toEqual([
+      { severity: 'error', code: 'wrongType', params: { at: 'name', found: 'String', needed: 'number', field: 'in.customer.name' } }
+    ]);
   });
 
   test('the single input of a decision is the object itself if it has no field of its name', () => {

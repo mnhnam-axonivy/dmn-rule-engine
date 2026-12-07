@@ -17,7 +17,7 @@ Selecting a Business Rule Task in a process opens the **DMN Rules** view in the 
 - **Inputs from**: the object the inputs come from, e.g. `in.invoice`. Each input reads the field of the object with its name; a decision with one input reads the object itself if it has no such field.
 - **Results to**: the object the results go to. Each result fills the field of the object with its name; without an object the results are not written.
 
-A change is saved into the task when the field is left or Enter is pressed; the fields of the process data are suggestions. Below, the view lists the inputs and the results of the chosen decision, from the `.dmn` file of its model, each with its type and the field it comes from or goes to, e.g. `By name: in.invoice.discountPercent`. A field that is missing or of another type is marked, as the task would fail when it runs. The Designer reads and saves the task through its engine: the inscription of the task reloads after a change.
+A change is saved into the task when the field is left or Enter is pressed; the fields of the process data are suggestions. Below, the view lists the inputs and the results of the chosen decision, from the `.dmn` file of its model, each with its type and, read only, the field of its name it is mapped to, e.g. `in.invoice.discountPercent`. No field of its name, or one of another type, is an error, as the task would fail when it runs. The Designer reads and saves the task through its engine: the inscription of the task reloads after a change.
 
 ## The decision table
 
