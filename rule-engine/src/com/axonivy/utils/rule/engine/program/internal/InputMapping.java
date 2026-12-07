@@ -21,18 +21,18 @@ import com.axonivy.utils.rule.engine.mapping.ValueConverter;
 final class InputMapping {
 
   private interface Errors {
-    String NO_OBJECT = "No object for the input(s) %s of %s. Choose the object they come from in the section Input "
-        + "of the Business Rule Task '%s', e.g. in.order.";
+    String NO_OBJECT = "No object for the input(s) %s of %s. Choose the object they come from, e.g. in.order, in "
+        + "the DMN Rules view of the Business Rule Task '%s'.";
     String NO_FIELDS = "The object %s has no field for the input(s) %s of %s: each input reads the field with its name. Choose "
-        + "another object in the section Input of the Business Rule Task '%s', or add the fields to its data class.";
-    String WRONG_INPUT = "%s of %s has the type %s, but %s gives a value of the type %s. Choose process data of that "
-        + "type in the section Input of the Business Rule Task '%s'.";
+        + "another object in the DMN Rules view of the Business Rule Task '%s', or add the fields to its data class.";
+    String WRONG_INPUT = "%s of %s has the type %s, but %s gives a value of the type %s. Choose an object with a field of that "
+        + "type in the DMN Rules view of the Business Rule Task '%s'.";
     String THE_INPUT = "The input '%s'";
     String THE_COMPONENT = "The component '%s' of the input '%s'";
-    String UNMAPPABLE = "Cannot map %s to the input '%s' of %s: %s. Check the section Input of the Business Rule "
-        + "Task '%s'.";
-    String NOT_FITTING = "The input '%s' of %s does not fit %s: %s. Choose an object that can give it in the section "
-        + "Input of the Business Rule Task '%s'.";
+    String UNMAPPABLE = "Cannot map %s to the input '%s' of %s: %s. Check the object of the inputs in the DMN Rules "
+        + "view of the Business Rule Task '%s'.";
+    String NOT_FITTING = "The input '%s' of %s does not fit %s: %s. Choose an object that can give it in the DMN Rules "
+        + "view of the Business Rule Task '%s'.";
   }
 
   private interface Logs {

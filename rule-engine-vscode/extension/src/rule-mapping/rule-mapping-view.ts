@@ -18,7 +18,7 @@ import { ivyProjects } from '../ivy-projects';
 import { createWebViewContent, webviewRoot } from '../page/webview-helper';
 import { projectOf } from '../project-paths';
 import { parseDmn, type DmnModel } from './dmn-model';
-import { mappingView, parseChoice, RULE_TASK_CLASS } from './mapping-view';
+import { mappingView, OBJECT_KEYS, parseChoice, RULE_TASK_CLASS } from './mapping-view';
 import { ReadyNotification, SetMappingNotification, StateNotification, type MappingChange, type ViewState } from './rule-mapping-protocol';
 import { elementName } from './rule-task';
 
@@ -175,7 +175,8 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
 
   private async save({ key, value }: MappingChange) {
     const element = this.selected;
-    if (!element || !this.designer) {
+    // the view chooses the objects of the task, nothing else of its configuration
+    if (!element || !this.designer || !OBJECT_KEYS.includes(key)) {
       return;
     }
     try {

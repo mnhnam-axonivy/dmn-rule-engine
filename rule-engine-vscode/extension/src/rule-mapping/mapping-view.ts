@@ -17,6 +17,9 @@ const KEYWORDS = new Set([
   'not', 'null', 'of', 'or', 'return', 'satisfies', 'some', 'then', 'true'
 ]);
 
+/** The key of the object the inputs come from, and of the object the results go to. */
+export const OBJECT_KEYS = [INPUT, OUTPUT];
+
 /** The decision a task evaluates: model#decision, or model for all of its decisions; the first one if it has several. */
 export type Choice = { choice: string; model: string; decision?: string };
 
@@ -28,13 +31,6 @@ export const parseChoice = (value?: string): Choice | undefined => {
   const at = choice.indexOf(SEPARATOR);
   return at < 0 ? { choice, model: choice } : { choice, model: choice.slice(0, at), decision: choice.slice(at + 1) };
 };
-
-/** @returns the key of the process data a single input reads, e.g. decision[invoice-discount#invoice_discount].input.invoice */
-export const inputKey = (choice: string, input: string) => `${DECISION}[${choice}].input.${input}`;
-
-/** @returns the key of the field a single result fills; with all decisions of a model, it names the decision too */
-export const outputKey = (choice: string, decision: string, output: string) =>
-  `${DECISION}[${choice}].output.${choice.includes(SEPARATOR) ? output : `${decision}.${output}`}`;
 
 /** @returns the field name a FEEL name was derived from, e.g. function for function_ */
 export const toFieldName = (feelName: string) => {
@@ -63,29 +59,9 @@ type MappingObject = { path: string; type?: string; calculation: boolean };
 const mappingObject = (path: string, info: VariableInfo): MappingObject | undefined =>
   path ? { path, type: typeOfPath(path, info), calculation: !isFieldPath(path) } : undefined;
 
-/** An own mapping of an input is a field or a calculation; a field must exist and fit. */
-const ownInput = (input: DmnVariable, value: string, info: VariableInfo): Problem[] => {
-  if (!isFieldPath(value)) {
-    return [];
-  }
-  const type = typeOfPath(value, info);
-  return type ? checkType(input.type, type, info, true) : [error('notAField', { path: value })];
-};
-
-const inputRow = (
-  choice: string,
-  input: DmnVariable,
-  single: boolean,
-  object: MappingObject | undefined,
-  source: RuleTaskSource,
-  info: VariableInfo
-): MappingRow => {
-  const key = inputKey(choice, input.name);
-  const value = configured(source.userConfig[key]);
-  const row = { key, name: input.name, type: typeLabel(input.type), value };
-  if (value) {
-    return { ...row, fallback: NONE, problems: ownInput(input, value, info) };
-  }
+/** As InputMapping of rule-engine reads an input from the object. */
+const inputRow = (input: DmnVariable, single: boolean, object: MappingObject | undefined, info: VariableInfo): MappingRow => {
+  const row = { key: `input.${input.name}`, name: input.name, type: typeLabel(input.type) };
   const field = toFieldName(input.name);
   if (!object) {
     return { ...row, fallback: NONE, problems: [error('noObject', {})] };
@@ -110,23 +86,16 @@ const inputRow = (
   return { ...row, fallback: NONE, problems: [error('noField', { object: object.path, field })] };
 };
 
-/** An own mapping of a result must be a field that can hold it. */
-const ownResult = (output: DmnVariable, value: string, info: VariableInfo): Problem[] => {
-  const type = isFieldPath(value) ? typeOfPath(value, info) : undefined;
-  return type ? checkType(output.type, type, info) : [error('notAField', { path: value })];
-};
-
 /** A table with several output columns gives a row of them. */
 const resultType = (decision: DmnDecision): DmnType =>
   decision.outputs.length === 1 && decision.outputs[0]
     ? decision.outputs[0].type
     : { kind: 'structure', components: decision.outputs.map(({ name, type }) => ({ name, type })) };
 
-/** As ResultMapping of rule-engine writes a result without an own mapping. */
+/** As ResultMapping of rule-engine writes a result into the object. */
 const resultFallback = (
   decision: DmnDecision,
   output: DmnVariable,
-  ownOfDecision: boolean,
   onlyDecision: boolean,
   object: MappingObject | undefined,
   info: VariableInfo
@@ -141,13 +110,6 @@ const resultFallback = (
     target: `${object.path}.${toFieldName(name)}`,
     type: fieldOf(object.type ?? '', toFieldName(name), info)
   });
-  if (ownOfDecision) {
-    // the other columns of a row
-    const entry = entryField(output.name);
-    return entry.type
-      ? { fallback: { kind: 'field', target: entry.target }, problems: checkType(output.type, entry.type, info) }
-      : { fallback: NONE, problems: [error('noField', { object: object.path, field: toFieldName(output.name) })] };
-  }
   const whole = entryField(decision.name);
   if (whole.type) {
     const several = decision.outputs.length > 1;
@@ -173,29 +135,9 @@ const resultFallback = (
   return { fallback: NONE, problems: [error('noField', { object: object.path, field: toFieldName(decision.name) })] };
 };
 
-const resultRows = (
-  choice: Choice,
-  decisions: DmnDecision[],
-  object: MappingObject | undefined,
-  source: RuleTaskSource,
-  info: VariableInfo
-) =>
-  decisions.flatMap(decision => {
-    const own = (output: DmnVariable) => configured(source.userConfig[outputKey(choice.choice, decision.name, output.name)]);
-    const ownOfDecision = decision.outputs.some(output => own(output));
-    return decision.outputs.map((output): MappingRow => {
-      const key = outputKey(choice.choice, decision.name, output.name);
-      const name = choice.decision || output.name === decision.name ? output.name : `${decision.name}.${output.name}`;
-      const row = { key, name, type: typeLabel(output.type), value: own(output) };
-      return row.value
-        ? { ...row, fallback: NONE, problems: ownResult(output, row.value, info) }
-        : { ...row, ...resultFallback(decision, output, ownOfDecision, decisions.length === 1, object, info) };
-    });
-  });
-
 /**
- * The inputs and the results of the decision a Business Rule Task evaluates, each with its own mapping or where it
- * goes without one, as rule-engine maps them when the task runs.
+ * The inputs and the results of the decision a Business Rule Task evaluates, each with the field it reads or fills in
+ * the object of the task, by its name, as rule-engine maps them when the task runs.
  */
 export const mappingView = (source: RuleTaskSource, info: VariableInfo): MappingView => {
   const { userConfig } = source;
@@ -232,9 +174,17 @@ export const mappingView = (source: RuleTaskSource, info: VariableInfo): Mapping
     (name): DmnVariable => model.inputs.find(input => input.name === name) ?? { name, type: { kind: 'other' } }
   );
   const inputObject = mappingObject(view.inputObject, info);
+  const outputObject = mappingObject(view.outputObject, info);
   return {
     ...view,
-    inputs: inputs.map(input => inputRow(choice.choice, input, inputs.length === 1, inputObject, source, info)),
-    results: resultRows(choice, decisions, mappingObject(view.outputObject, info), source, info)
+    inputs: inputs.map(input => inputRow(input, inputs.length === 1, inputObject, info)),
+    results: decisions.flatMap(decision =>
+      decision.outputs.map((output): MappingRow => ({
+        key: `result.${decision.name}.${output.name}`,
+        name: choice.decision || output.name === decision.name ? output.name : `${decision.name}.${output.name}`,
+        type: typeLabel(output.type),
+        ...resultFallback(decision, output, decisions.length === 1, outputObject, info)
+      }))
+    )
   };
 };

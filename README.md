@@ -230,14 +230,15 @@ The Portal side is not in this repository: it was built on the Axon Ivy Portal 1
   multi-select widget, the first selected entry is used.
 - **New DMN Rule**: a `.dmn` file is created in the menu of a project, Axon Ivy > New > New DMN Rule of the VS Code
   extension in `rule-engine-vscode/`. The Business Rule Task only selects decisions of existing files.
-- **The mask shows every decision**: the inscription API builds the mask without the configuration of the element,
-  so its groups Input and Output hold the mapping fields of every decision of the project. The proof of concept
-  showed those of the first selected decision only, with an inscription view of its own; that view is not part of
-  this repository.
-- **Explicit mapping**: each input of the decision reads the process data chosen for it, a field or a calculation;
-  each result fills the field chosen for it. An input without process data stops the element, a result without a
-  field is not written. An element that maps nothing of its decision, e.g. one saved before the mask had a mapping,
-  finds the fields by name as before, and the Runtime Log says so.
+- **The objects are chosen in a view of its own**: the inscription API builds the mask without the configuration of
+  the element, so the mask cannot list the inputs and results of the chosen decision. The DMN Rules view of the VS Code
+  extension does, next to the inscription: there the objects of the inputs and results are chosen, and each row shows
+  the field it finds by name. The mask holds the decision only.
+- **Mapping by name**: each input reads the field of the input object with its name, each result fills the field of
+  the output object with its name, as Map result to of Smart Workflow. An input without such a field stops the
+  element, a result without an output object is not written. An element that chooses no object, e.g. one saved
+  before the objects existed, finds the fields by name in the whole process data as before, and the Runtime Log says
+  so.
 - **Types**: texts, numbers, truth values, dates and times, structures and lists, as New DMN Rule writes them
   (`mapping.DmnType`, `mapping.MappedType`). The parser reads the type of every input and result into a tree of its
   item definitions. An input follows that tree: a data class gives the components of its structure and nothing else,

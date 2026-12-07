@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import engineDataClasses from '../dmn/fixtures/rule-engine-test-data-classes.json';
 import { parseDmn, type DmnModel } from './dmn-model';
 import type { VariableInfo } from './java-type-check';
-import { inputKey, mappingView, outputKey, parseChoice, toFieldName, type RuleTaskSource } from './mapping-view';
+import { mappingView, OBJECT_KEYS, parseChoice, toFieldName, type RuleTaskSource } from './mapping-view';
 
 const number = { kind: 'value', name: 'number' } as const;
 const string = { kind: 'value', name: 'string' } as const;
@@ -17,7 +17,6 @@ const info: VariableInfo = {
       field('customer', 'com.acme.Customer'),
       field('amount', 'Number'),
       field('points', 'Integer'),
-      field('note', 'String'),
       field('recommendation', 'com.acme.Recommendation')
     ],
     'com.acme.Customer': [field('age', 'Integer'), field('name', 'String')],
@@ -55,7 +54,7 @@ const source = (userConfig: Record<string, string>, more: Partial<RuleTaskSource
 
 const rows = (userConfig: Record<string, string>) => mappingView(source(userConfig), info);
 
-describe('keys, as Conf of rule-engine names them', () => {
+describe('the configuration, as Conf and FeelNames of rule-engine name it', () => {
   test('parseChoice: a decision of a model, or all of them', () => {
     expect(parseChoice('offers#offer')).toEqual({ choice: 'offers#offer', model: 'offers', decision: 'offer' });
     expect(parseChoice('offers')).toEqual({ choice: 'offers', model: 'offers' });
@@ -63,56 +62,29 @@ describe('keys, as Conf of rule-engine names them', () => {
     expect(parseChoice('  ')).toBeUndefined();
   });
 
-  test('inputKey and outputKey: the decision of a result too, with all decisions of a model', () => {
-    expect(inputKey('offers#offer', 'age')).toBe('decision[offers#offer].input.age');
-    expect(outputKey('offers#offer', 'offer', 'score')).toBe('decision[offers#offer].output.score');
-    expect(outputKey('offers', 'offer', 'score')).toBe('decision[offers].output.offer.score');
+  test('the view changes the two objects only', () => {
+    expect(OBJECT_KEYS).toEqual(['input', 'output']);
   });
 
   test('toFieldName: a FEEL keyword with its suffix is the field it was derived from', () => {
     expect(toFieldName('function_')).toBe('function');
     expect(toFieldName('amount_')).toBe('amount_');
-    expect(toFieldName('amount')).toBe('amount');
   });
 });
 
 describe('inputs', () => {
   test('each reads the field of the object with its name', () => {
-    const { inputs } = rows({ input: 'in.customer', output: 'in.recommendation' });
-    expect(inputs).toEqual([
-      {
-        key: 'decision[offers#offer].input.age',
-        name: 'age',
-        type: 'number',
-        value: '',
-        fallback: { kind: 'field', target: 'in.customer.age' },
-        problems: []
-      },
-      {
-        key: 'decision[offers#offer].input.name',
-        name: 'name',
-        type: 'string',
-        value: '',
-        fallback: { kind: 'field', target: 'in.customer.name' },
-        problems: []
-      }
+    expect(rows({ input: 'in.customer' }).inputs).toEqual([
+      { key: 'input.age', name: 'age', type: 'number', fallback: { kind: 'field', target: 'in.customer.age' }, problems: [] },
+      { key: 'input.name', name: 'name', type: 'string', fallback: { kind: 'field', target: 'in.customer.name' }, problems: [] }
     ]);
   });
 
-  test('a mapping of its own: a field that must fit, or a calculation', () => {
-    const { inputs } = rows({
-      input: 'in.customer',
-      'decision[offers#offer].input.age': 'in.amount + 1',
-      'decision[offers#offer].input.name': 'in.points'
-    });
-    expect(inputs[0]).toMatchObject({ value: 'in.amount + 1', fallback: { kind: 'none' }, problems: [] });
-    expect(inputs[1]?.problems).toEqual([{ severity: 'error', code: 'wrongType', params: { at: '', found: 'Integer', needed: 'string' } }]);
-    expect(rows({ 'decision[offers#offer].input.age': 'in.customer.birthday' }).inputs[0]?.problems).toEqual([
-      { severity: 'error', code: 'notAField', params: { path: 'in.customer.birthday' } }
+  test('a field of another type, no object, an object without such a field, or one that is no field', () => {
+    const scored = { ...info, types: { ...info.types, 'com.acme.Customer': [field('age', 'String'), field('name', 'String')] } };
+    expect(mappingView(source({ input: 'in.customer' }), scored).inputs[0]?.problems).toEqual([
+      { severity: 'error', code: 'wrongType', params: { at: '', found: 'String', needed: 'number' } }
     ]);
-  });
-
-  test('without an object, or with an object that has no such field', () => {
     expect(rows({}).inputs.map(input => input.problems[0]?.code)).toEqual(['noObject', 'noObject']);
     expect(rows({ input: 'in.recommendation' }).inputs[0]?.problems[0]).toEqual({
       severity: 'error',
@@ -125,22 +97,25 @@ describe('inputs', () => {
       problems: []
     });
   });
+
+  test('the single input of a decision is the object itself if it has no field of its name', () => {
+    const scoring: DmnModel = {
+      inputs: [{ name: 'customer', type: { kind: 'structure', components: [{ name: 'age', type: number }] } }],
+      decisions: [{ name: 'score', requiredInputs: ['customer'], outputs: [{ name: 'score', type: number }] }]
+    };
+    const view = mappingView(source({ decision: 'scoring#score', input: 'in.customer' }, { model: scoring }), info);
+    expect(view.inputs.map(input => input.fallback)).toEqual([{ kind: 'itself', target: 'in.customer' }]);
+  });
 });
 
 describe('results', () => {
   test('the columns of a row fill the fields of the object named like them', () => {
-    const { results } = rows({ input: 'in.customer', output: 'in.recommendation' });
-    expect(results.map(result => [result.key, result.name, result.fallback, result.problems])).toEqual([
-      ['decision[offers#offer].output.product', 'product', { kind: 'field', target: 'in.recommendation.product' }, []],
-      ['decision[offers#offer].output.score', 'score', { kind: 'field', target: 'in.recommendation.score' }, []]
+    expect(
+      rows({ output: 'in.recommendation' }).results.map(result => [result.key, result.name, result.fallback, result.problems])
+    ).toEqual([
+      ['result.offer.product', 'product', { kind: 'field', target: 'in.recommendation.product' }, []],
+      ['result.offer.score', 'score', { kind: 'field', target: 'in.recommendation.score' }, []]
     ]);
-  });
-
-  test('a mapping of its own must be a field that holds it; the other columns still go by name', () => {
-    const { results } = rows({ output: 'in.recommendation', 'decision[offers#offer].output.score': 'in.points' });
-    expect(results[1]).toMatchObject({ value: 'in.points', fallback: { kind: 'none' }, problems: [] });
-    expect(results[0]?.fallback).toEqual({ kind: 'field', target: 'in.recommendation.product' });
-    expect(rows({ 'decision[offers#offer].output.score': 'in.points * 2' }).results[1]?.problems[0]?.code).toBe('notAField');
   });
 
   test('without an object, a result is not written', () => {
@@ -152,8 +127,7 @@ describe('results', () => {
       ...info,
       types: { ...info.types, 'com.acme.Data': [...(info.types['com.acme.Data'] ?? []), field('offer', 'com.acme.Recommendation')] }
     };
-    const { results } = mappingView(source({ output: 'in' }), offerInfo);
-    expect(results.map(result => result.fallback)).toEqual([
+    expect(mappingView(source({ output: 'in' }), offerInfo).results.map(result => result.fallback)).toEqual([
       { kind: 'whole', target: 'in.offer.product' },
       { kind: 'whole', target: 'in.offer.score' }
     ]);
@@ -165,24 +139,15 @@ describe('results', () => {
       decisions: [{ name: 'score', requiredInputs: ['age'], outputs: [{ name: 'score', type: number }] }]
     };
     const view = mappingView(source({ decision: 'scoring#score', input: 'in.customer', output: 'in.points' }, { model: scoring }), info);
-    expect(view.inputs.map(input => input.fallback)).toEqual([{ kind: 'field', target: 'in.customer.age' }]);
     expect(view.results).toEqual([
-      {
-        key: 'decision[scoring#score].output.score',
-        name: 'score',
-        type: 'number',
-        value: '',
-        fallback: { kind: 'itself', target: 'in.points' },
-        problems: []
-      }
+      { key: 'result.score.score', name: 'score', type: 'number', fallback: { kind: 'itself', target: 'in.points' }, problems: [] }
     ]);
   });
 
   test('with all decisions of a model, each result is named with its decision', () => {
-    const view = mappingView(source({ decision: 'offers', output: 'in.recommendation' }), info);
-    expect(view.results.map(result => [result.key, result.name])).toEqual([
-      ['decision[offers].output.offer.product', 'offer.product'],
-      ['decision[offers].output.offer.score', 'offer.score']
+    expect(mappingView(source({ decision: 'offers', output: 'in.recommendation' }), info).results.map(result => result.name)).toEqual([
+      'offer.product',
+      'offer.score'
     ]);
   });
 });
@@ -201,15 +166,15 @@ describe('the view says why it has no rows', () => {
     });
   });
 
-  test('the fields of the process data as suggestions, and the configuration of the task', () => {
-    const view = rows({ input: 'in.customer', output: 'in.recommendation' });
-    expect(view.fields).toContain('in.customer.age');
+  test('the objects of the task and the fields of the process data as suggestions', () => {
+    const view = rows({ input: 'in.customer', output: ' in.recommendation ' });
     expect(view).toMatchObject({
       decision: 'offers#offer',
       inputObject: 'in.customer',
       outputObject: 'in.recommendation',
       readonly: false
     });
+    expect(view.fields).toContain('in.customer');
   });
 });
 
@@ -220,11 +185,10 @@ test('the Business Rule Task of the demo: the invoice itself, the discount colum
     engineDataClasses.map(dataClass => [dataClass.fullQualifiedName, dataClass.fields.map(({ name, type }) => ({ attribute: name, type }))])
   );
   const demoInfo: VariableInfo = { variables: [field('in', 'com.axonivy.utils.rule.engine.demo.InvoicePricingData')], types };
+  const process = JSON.parse(readFileSync(new URL('../../../../rule-engine-demo/process/InvoicePricing.p.json', import.meta.url), 'utf8'));
+  const task = process.elements.find((element: { id: string }) => element.id === 'f4');
   const view = mappingView(
-    source(
-      { decision: 'invoice-discount#invoice_discount', input: 'in.invoice', output: 'in.invoice' },
-      { model: demo, name: 'Business Rule Task invoice-discount', process: 'InvoicePricing', pid: 'FAE97A22A36BA382-f4' }
-    ),
+    source(task.config.userConfig, { model: demo, process: 'InvoicePricing', pid: 'FAE97A22A36BA382-f4' }),
     demoInfo
   );
 
@@ -233,11 +197,11 @@ test('the Business Rule Task of the demo: the invoice itself, the discount colum
     ['invoice', 'structure', { kind: 'itself', target: 'in.invoice' }]
   ]);
   expect(view.inputs[0]?.problems.filter(problem => problem.severity === 'error')).toEqual([]);
-  expect(view.results.map(result => [result.name, result.fallback])).toEqual([
-    ['discountPercent', { kind: 'field', target: 'in.invoice.discountPercent' }],
-    ['discountReason', { kind: 'field', target: 'in.invoice.discountReason' }],
-    ['specialDiscountPercent', { kind: 'field', target: 'in.invoice.specialDiscountPercent' }],
-    ['specialDiscountReason', { kind: 'field', target: 'in.invoice.specialDiscountReason' }]
-  ]);
+  expect(view.results.map(result => [result.name, result.fallback])).toEqual(
+    ['discountPercent', 'discountReason', 'specialDiscountPercent', 'specialDiscountReason'].map(column => [
+      column,
+      { kind: 'field', target: `in.invoice.${column}` }
+    ])
+  );
   expect(view.results.flatMap(result => result.problems)).toEqual([]);
 });

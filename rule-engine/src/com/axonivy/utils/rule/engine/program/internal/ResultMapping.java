@@ -29,19 +29,19 @@ import ch.ivyteam.ivy.environment.Ivy;
 final class ResultMapping {
 
   private interface Errors {
-    String NO_OBJECT = "The results of %s go to %s, which is no field of the process data. Choose a field in the "
-        + "section Output of the Business Rule Task '%s', e.g. in.order.";
+    String NO_OBJECT = "The results of %s go to %s, which is no field of the process data. Choose a field, e.g. in.order, "
+        + "in the DMN Rules view of the Business Rule Task '%s'.";
     String NO_FIELDS = "The object %s has no field for the result(s) %s of %s: each result fills the field with its name. Choose "
-        + "another object in the section Output of the Business Rule Task '%s', or add the fields to its data class.";
+        + "another object in the DMN Rules view of the Business Rule Task '%s', or add the fields to its data class.";
     String NOT_ONE_ROW = "The decision '%s' has the output columns %s, but its result is not one row of them: %s. The "
         + "Business Rule Task '%s' cannot fill a field per column from it.";
     String NOT_FITTING = "The result '%s' of the decision '%s' does not fit %s: %s. Choose an object that can hold it "
-        + "in the section Output of the Business Rule Task '%s'.";
+        + "in the DMN Rules view of the Business Rule Task '%s'.";
   }
 
   private interface Logs {
     String NOTHING_WRITTEN = "The Business Rule Task '%s' chooses no object for the results of %s: the decision was "
-        + "evaluated, nothing was written. Choose the object in the section Output of its mask.";
+        + "evaluated, nothing was written. Choose the object in its DMN Rules view.";
     String NOT_FILLED = "The Business Rule Task '%s' writes the result '%s' of the decision '%s' to %s, which the rules "
         + "do not fill completely: %s.";
   }

@@ -7,7 +7,8 @@ engine of Apache KIE: inside the Axon Ivy Engine, or an external one at a URL.
 The Axon Ivy Rules Engine is based on Kogito and Drools from the open source project Apache KIE.
 
 - **Business Rule Task**: a process element that evaluates a decision with your process data. Its mask names the
-  object the inputs come from and the object the results go to; inputs and results find their fields by name.
+  decision; its DMN Rules view in VS Code names the object the inputs come from and the object the results go to,
+  and inputs and results find their fields by name.
 - **Rules change without deployment**: with a JIT executor, a new version of a model is live with the next
   evaluation. Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
 - **Start from your process data**: New DMN Rule in the menu of a project generates a ready-to-edit `.dmn` file from
@@ -84,17 +85,19 @@ The variables of the connector, in the variables of your application:
    [Create a DMN rule from your data classes](#4-create-a-dmn-rule-from-your-data-classes).
 2. Add the element **BusinessRuleTask** from *Extensions › Program Elements* to your process.
 3. Select the decision in the dropdown **DMN decision**. It lists every `.dmn` file of the project and its decisions.
-4. Choose the object the inputs come from and the object the results go to. Inputs and results find the fields of
-   these objects by their names, as **Map result to** does in Smart Workflow.
+4. Choose the object the inputs come from and the object the results go to in the **DMN Rules** view of the VS Code
+   extension: it opens in the panel when you select the element. Inputs and results find the fields of these objects
+   by their names, as **Map result to** does in Smart Workflow, and the view lists where each one comes from or goes.
 
-| Group | Field | Meaning |
+| Where | Field | Meaning |
 | --- | --- | --- |
-| Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
-| Input | Read inputs from | The object the decision reads: a field like `in.invoice`, `in` itself, or a calculation. Each input reads the field of the object with its name: the input `orderAmount` reads `in.invoice.orderAmount`. A decision with one input reads the object itself if it has no such field: the input `invoice` that New DMN Rule creates reads `in.invoice`. |
-| Output | Map result to | The object the results fill: a field like `in.invoice`, or `in` itself. The result of a decision fills the field named like the decision. Else a structure, e.g. the row of a table with several output columns, fills the fields named like its columns, and the other fields of the object keep their values. Else the result of the only decision is the object itself, e.g. a number for `in.invoice.discountPercent`, or a list. Empty: the results are not written. |
+| Mask, group Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
+| DMN Rules view | Inputs from | The object the decision reads: a field like `in.invoice`, `in` itself, or a calculation. Each input reads the field of the object with its name: the input `orderAmount` reads `in.invoice.orderAmount`. A decision with one input reads the object itself if it has no such field: the input `invoice` that New DMN Rule creates reads `in.invoice`. |
+| DMN Rules view | Results to | The object the results fill: a field like `in.invoice`, or `in` itself. The result of a decision fills the field named like the decision. Else a structure, e.g. the row of a table with several output columns, fills the fields named like its columns, and the other fields of the object keep their values. Else the result of the only decision is the object itself, e.g. a number for `in.invoice.discountPercent`, or a list. Empty: the results are not written. |
 
 The mask is the same for every decision: the inscription API builds it without the configuration of the element, and
-the names do the mapping.
+the names do the mapping. The objects are stored in the element under the keys `input` and `output`; the DMN Rules view
+needs a Designer that shares the selected element with other extensions.
 
 Before it calls the DMN engine, the Business Rule Task checks the objects against the model. An input or a result
 without a field of its name is the BPMN error `rule:engine:mapping`, and so is a structure or a list of the model that
@@ -104,7 +107,7 @@ new field.
 
 An element that chooses no object, for example one saved before its mask had them, finds the fields by name in the
 whole process data as before: an input `customerTier` reads the field `customerTier` of the process data, also of a
-nested data class, and a result fills the field with its name. The Runtime Log says so; choose the objects to end it.
+nested data class, and a result fills the field with its name. The Runtime Log says so; choose the objects in the DMN Rules view to end it.
 
 **Types.** This version maps these types, in both directions:
 
