@@ -248,14 +248,14 @@ class TestProjectDmn {
   }
 
   @Test
-  void inscriptionMask_listsTheDecisions_andTheObjectsOfTheInputsAndResults() {
+  void inscriptionMask_listsTheDecisions() {
     var ui = new RecordingUi();
     new BusinessRuleTask().editor(ui.ui());
 
-    assertThat(ui.groups).as("the decision, the object of its inputs and the object of its results")
-        .containsExactly(RuleTaskEditor.DECISION_GROUP, RuleTaskEditor.INPUT_GROUP, RuleTaskEditor.OUTPUT_GROUP);
-    assertThat(ui.labels).as("a help on top of each group, instead of a remark in every row")
-        .containsExactly(RuleTaskEditor.DECISION_HELP, RuleTaskEditor.INPUT_HELP, RuleTaskEditor.OUTPUT_HELP);
+    assertThat(ui.groups).as("the decision: its inputs and results are mapped in the Rule Mapping view")
+        .containsExactly(RuleTaskEditor.DECISION_GROUP);
+    assertThat(ui.labels).containsExactly(RuleTaskEditor.DECISION_HELP);
+    assertThat(RuleTaskEditor.DECISION_HELP).contains("Rule Mapping view");
     assertThat(ui.fields.get(0)).isEqualTo(Conf.DECISION);
     var decisions = ui.selects.get(Conf.DECISION);
     assertThat(decisions).extracting(SelectItem::id).contains(
@@ -274,11 +274,6 @@ class TestProjectDmn {
         .as("a choice with a duration says that it is not supported").extracting(SelectItem::id)
         .contains("invoice-approval#dueDate", "invoice-approval").doesNotContain("invoice-approval#riskLevel");
 
-    assertThat(ui.fields).as("the same fields for every decision: one object for the inputs, one for the results")
-        .containsExactly(Conf.DECISION, Conf.INPUT, Conf.OUTPUT);
-    assertThat(ui.fieldLabels).containsEntry(Conf.INPUT, RuleTaskEditor.INPUT_LABEL)
-        .containsEntry(Conf.OUTPUT, RuleTaskEditor.OUTPUT_LABEL);
-    assertThat(ui.fieldTypes).as("any object").containsEntry(Conf.INPUT, Object.class)
-        .containsEntry(Conf.OUTPUT, Object.class);
+    assertThat(ui.fields).as("the same field for every decision").containsExactly(Conf.DECISION);
   }
 }

@@ -5,36 +5,28 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
-import com.axonivy.utils.rule.engine.mapping.FeelNames;
-import com.axonivy.utils.rule.engine.mapping.FieldLocator;
 import com.axonivy.utils.rule.engine.mapping.MappedType;
 import com.axonivy.utils.rule.engine.mapping.StructureFit;
 import com.axonivy.utils.rule.engine.mapping.ValueConverter;
 
 /**
- * The inputs of a decision, read from the one object the mapping of the element chooses: each input reads the field
- * of the object with its name. A decision with a single input reads the object itself if it has no such field, e.g.
- * <code>in.invoice</code> for the input <code>invoice</code> that New DMN Rule creates from the data class Invoice.
- * <p>An input mapped on its own, in the Rule Mapping panel, reads its process data instead: a field or a
- * calculation.</p>
+ * The inputs of a decision, each read from the process data its mapping names, in the Rule Mapping view of the VS Code
+ * extension: a field, e.g. <code>in.invoice</code>, or a calculation, e.g. <code>in.amount + 1</code>.
  */
 final class InputMapping {
 
   private interface Errors {
-    String NO_OBJECT = "No object for the input(s) %s of %s. Choose the object they come from in the section Input "
-        + "of the Business Rule Task '%s', e.g. in.order, or map them in its Rule Mapping panel.";
-    String NO_FIELDS = "The object %s has no field for the input(s) %s of %s: each input reads the field with its name. Choose "
-        + "another object in the section Input of the Business Rule Task '%s', or add the fields to its data class.";
-    String WRONG_INPUT = "%s of %s has the type %s, but %s gives a value of the type %s. Choose process data of that "
-        + "type in the section Input of the Business Rule Task '%s'.";
+    String NOT_MAPPED = "The input(s) %s of %s have no mapping. Map each input to process data in the Rule Mapping "
+        + "view of the Business Rule Task '%s', e.g. in.order.";
+    String WRONG_INPUT = "%s of %s has the type %s, but %s gives a value of the type %s. Map process data of that "
+        + "type in the Rule Mapping view of the Business Rule Task '%s'.";
     String THE_INPUT = "The input '%s'";
     String THE_COMPONENT = "The component '%s' of the input '%s'";
-    String UNMAPPABLE = "Cannot map %s to the input '%s' of %s: %s. Check the section Input of the Business Rule "
+    String UNMAPPABLE = "Cannot map %s to the input '%s' of %s: %s. Check the Rule Mapping view of the Business Rule "
         + "Task '%s'.";
-    String NOT_FITTING = "The input '%s' of %s does not fit %s: %s. Choose an object that can give it in the section "
-        + "Input of the Business Rule Task '%s'.";
+    String NOT_FITTING = "The input '%s' of %s does not fit %s: %s. Map process data that can give it in the Rule "
+        + "Mapping view of the Business Rule Task '%s'.";
   }
 
   private interface Logs {
@@ -59,12 +51,6 @@ final class InputMapping {
     this.selection = selection;
   }
 
-  /** @return whether the element chooses the object of the inputs, or maps one of them on its own */
-  boolean mapped(List<String> inputs) {
-    return element.mapping(Conf.INPUT) != null
-        || inputs.stream().anyMatch(input -> element.mapping(selection.inputKey(input)) != null);
-  }
-
   /**
    * After reading the values, the declared type of each field read as a structure or a list must fit it, also while
    * the field is null. A field of its data class that the model does not have is a warning, logged once.
@@ -82,42 +68,19 @@ final class InputMapping {
 
   private List<Source> sources(List<String> inputs, Map<String, MappedType> types, ProcessData data) {
     var sources = new ArrayList<Source>();
-    var byName = new ArrayList<String>();
+    var unmapped = new ArrayList<String>();
     for (String input : inputs) {
-      String own = element.mapping(selection.inputKey(input));
-      if (own == null) {
-        byName.add(input);
+      String expression = element.mapping(selection.inputKey(input));
+      if (expression == null) {
+        unmapped.add(input);
       } else {
-        sources.add(new Source(input, types.getOrDefault(input, NO_TYPE), own, data.fieldType(own).orElse(null),
-            data.value(own)));
+        Object value = data.value(expression);
+        Type declared = data.fieldType(expression).orElse(value == null ? null : value.getClass());
+        sources.add(new Source(input, types.getOrDefault(input, NO_TYPE), expression, declared, value));
       }
     }
-    if (byName.isEmpty()) {
-      return sources;
-    }
-    String object = element.mapping(Conf.INPUT);
-    if (object == null) {
-      throw RuleErrors.mapping(Errors.NO_OBJECT.formatted(byName, selection.described(), element.name()));
-    }
-    // read once: it may be a calculation
-    Object value = data.value(object);
-    Type type = data.fieldType(object).orElse(value == null ? null : value.getClass());
-    var missing = new ArrayList<String>();
-    for (String input : byName) {
-      MappedType inputType = types.getOrDefault(input, NO_TYPE);
-      String name = FeelNames.toFieldName(input);
-      Optional<Type> field = type == null ? Optional.empty() : FieldLocator.fieldType(type, name);
-      if (field.isPresent()) {
-        Object fieldValue = value == null ? null : FieldLocator.fieldValue(value, name);
-        sources.add(new Source(input, inputType, object + "." + name, field.get(), fieldValue));
-      } else if (inputs.size() == 1) {
-        sources.add(new Source(input, inputType, object, type, value));
-      } else {
-        missing.add(input);
-      }
-    }
-    if (!missing.isEmpty()) {
-      throw RuleErrors.mapping(Errors.NO_FIELDS.formatted(object, missing, selection.described(), element.name()));
+    if (!unmapped.isEmpty()) {
+      throw RuleErrors.mapping(Errors.NOT_MAPPED.formatted(unmapped, selection.described(), element.name()));
     }
     return sources;
   }

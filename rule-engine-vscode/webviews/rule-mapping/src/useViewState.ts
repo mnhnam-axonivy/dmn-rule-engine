@@ -10,7 +10,7 @@ export const useViewState = (messenger: Messenger) => {
     messenger.onNotification(StateNotification, setState);
     messenger.sendNotification(ReadyNotification, HOST_EXTENSION);
   }, [messenger]);
-  /** A mapping of its own; the empty value removes it. */
-  const setMapping = (key: string, value: string) => messenger.sendNotification(SetMappingNotification, HOST_EXTENSION, { key, value });
-  return { state, setMapping };
+  /** Mappings by their keys; an empty value removes one. */
+  const setMappings = (values: Record<string, string>) => messenger.sendNotification(SetMappingNotification, HOST_EXTENSION, { values });
+  return { state, setMappings };
 };

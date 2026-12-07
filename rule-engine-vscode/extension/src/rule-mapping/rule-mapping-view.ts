@@ -173,13 +173,13 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     }
   }
 
-  private async save({ key, value }: MappingChange) {
+  private async save({ values }: MappingChange) {
     const element = this.selected;
     if (!element || !this.designer) {
       return;
     }
     try {
-      await this.designer.saveProgramConfig(element, { [key]: value });
+      await this.designer.saveProgramConfig(element, values);
     } catch (error) {
       void window.showErrorMessage(l10n.t('Cannot save the mapping: {0}', messageOf(error)));
     }

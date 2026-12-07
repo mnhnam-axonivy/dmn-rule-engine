@@ -61,8 +61,9 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "mock-discount#discount",
-          "input": "in",
-          "output": "in"
+          "decision[mock-discount#discount].input.amount": "in.amount",
+          "decision[mock-discount#discount].input.type": "in.type",
+          "decision[mock-discount#discount].output.discount": "in.discount"
         }
       },
       "visual": {
@@ -185,8 +186,10 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "mock-explicit#offer",
-          "input": "in.customer",
-          "output": "in.recommendation"
+          "decision[mock-explicit#offer].input.name": "in.customer.name",
+          "decision[mock-explicit#offer].input.age": "in.customer.age",
+          "decision[mock-explicit#offer].output.product": "in.recommendation.product",
+          "decision[mock-explicit#offer].output.score": "in.recommendation.score"
         }
       },
       "visual": {
@@ -309,8 +312,10 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "mock-all",
-          "input": "in",
-          "output": "in"
+          "decision[mock-all].input.amount": "in.amount",
+          "decision[mock-all].output.approved.approved": "in.approved",
+          "decision[mock-all].output.nextStep.nextStep": "in.nextStep",
+          "decision[mock-all].output.points.points": "in.points"
         }
       },
       "visual": {
@@ -433,7 +438,7 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "mock-slow#slow",
-          "output": "in.points"
+          "decision[mock-slow#slow].output.slow": "in.points"
         }
       },
       "visual": {
@@ -556,7 +561,7 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "mock-types#check",
-          "input": "in"
+          "decision[mock-types#check].input.customer": "in.customer"
         }
       },
       "visual": {
@@ -798,7 +803,12 @@
       "config": {
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
-          "decision": "discount#discount"
+          "decision": "discount#discount",
+          "decision[discount#discount].input.purchaseAmount": "in.purchaseAmount",
+          "decision[discount#discount].input.type": "in.type",
+          "decision[discount#discount].input.country": "in.customer.address.country",
+          "decision[discount#discount].input.city": "in.customer.address.city",
+          "decision[discount#discount].output.discount": "in.discount"
         }
       },
       "visual": {
@@ -1043,8 +1053,9 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "mock-columns#recommendation",
-          "input": "in",
-          "output": "in"
+          "decision[mock-columns#recommendation].input.amount": "in.amount",
+          "decision[mock-columns#recommendation].output.product": "in.recommendation.product",
+          "decision[mock-columns#recommendation].output.score": "in.recommendation.score"
         }
       },
       "visual": {
@@ -1167,8 +1178,8 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "mock-collect#offices",
-          "input": "in",
-          "output": "in.positions"
+          "decision[mock-collect#offices].input.amount": "in.amount",
+          "decision[mock-collect#offices].output.offices": "in.positions"
         }
       },
       "visual": {
@@ -1291,8 +1302,10 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "generated-rule#generated_rule",
-          "input": "in",
-          "output": "in.recommendation"
+          "decision[generated-rule#generated_rule].input.testData": "in",
+          "decision[generated-rule#generated_rule].output.product": "in.recommendation.product",
+          "decision[generated-rule#generated_rule].output.score": "in.recommendation.score",
+          "decision[generated-rule#generated_rule].output.validUntil": "in.recommendation.validUntil"
         }
       },
       "visual": {
@@ -1415,8 +1428,13 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "mock-results#results",
-          "input": "in",
-          "output": "in"
+          "decision[mock-results#results].input.amount": "in.amount",
+          "decision[mock-results#results].output.dueDate": "in.dueDate",
+          "decision[mock-results#results].output.deliveredAt": "in.deliveredAt",
+          "decision[mock-results#results].output.openingTime": "in.openingTime",
+          "decision[mock-results#results].output.labels": "in.labels",
+          "decision[mock-results#results].output.recommendation": "in.recommendation",
+          "decision[mock-results#results].output.positions": "in.positions"
         }
       },
       "visual": {
@@ -1539,9 +1557,9 @@
         "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig": {
           "decision": "mock-explicit#offer",
-          "input": "in.customer",
-          "output": "in.recommendation",
+          "decision[mock-explicit#offer].input.name": "in.customer.name",
           "decision[mock-explicit#offer].input.age": "in.amount + 1",
+          "decision[mock-explicit#offer].output.product": "in.recommendation.product",
           "decision[mock-explicit#offer].output.score": "in.points"
         }
       },

@@ -2,19 +2,14 @@ import type { NotificationType } from 'vscode-messenger-common';
 
 // keep in sync with extension/src/rule-mapping/rule-mapping-protocol.ts
 
-export type ProblemCode = 'noObject' | 'noField' | 'notAField' | 'objectNotAField' | 'wrongType' | 'missingComponent' | 'notInModel';
+export type ProblemCode = 'notMapped' | 'notAField' | 'wrongType' | 'missingComponent' | 'notInModel';
 export type Problem = { severity: 'error' | 'warning'; code: ProblemCode; params: Record<string, string> };
 
 /**
- * Where an input comes from or a result goes without a mapping of its own: the field of its name, the object itself, the
- * field named like its decision for the whole result, or the fields named like the entries of a structure; a calculation
- * cannot be checked here; without an object, a result is not written.
+ * An input or a result under its configuration key: its mapping, or the empty text. Without a mapping, an input fails
+ * the task and a result is not written; the suggestion is a field to map it to, if one is found.
  */
-export type Fallback =
-  { kind: 'field' | 'itself' | 'whole' | 'entries' | 'calculation'; target: string } | { kind: 'notWritten' } | { kind: 'none' };
-
-/** An input or a result: its own mapping under its configuration key, or the empty text. */
-export type MappingRow = { key: string; name: string; type: string; value: string; fallback: Fallback; problems: Problem[] };
+export type MappingRow = { key: string; name: string; type: string; value: string; suggestion: string; problems: Problem[] };
 
 export type ViewMessageCode = 'noDecision' | 'noModel' | 'noDecisionInModel' | 'unreadableModel';
 
@@ -24,8 +19,6 @@ export type MappingView = {
   pid: string;
   /** The decision the task evaluates, e.g. invoice-discount#invoice_discount; empty if it has none. */
   decision: string;
-  inputObject: string;
-  outputObject: string;
   readonly: boolean;
   inputs: MappingRow[];
   results: MappingRow[];
@@ -41,8 +34,8 @@ export type ViewState =
   | { kind: 'error'; message: string }
   | { kind: 'mapping'; view: MappingView };
 
-/** A mapping of its own: an empty value removes it. */
-export type MappingChange = { key: string; value: string };
+/** Mappings by their keys: an empty value removes one. */
+export type MappingChange = { values: Record<string, string> };
 
 export const StateNotification: NotificationType<ViewState> = { method: 'ruleMapping/state' };
 export const ReadyNotification: NotificationType<void> = { method: 'ruleMapping/ready' };

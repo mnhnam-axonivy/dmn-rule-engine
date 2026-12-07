@@ -1,4 +1,5 @@
 import {
+  Button,
   Flex,
   Input,
   Message,
@@ -16,41 +17,19 @@ import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Messenger } from 'vscode-messenger-webview';
-import type { Fallback, MappingRow, MappingView, Problem } from './protocol';
+import type { MappingRow, MappingView, Problem } from './protocol';
 import { useViewState } from './useViewState';
 
 const FIELDS = 'rule-mapping-fields';
 
-/** Where the row goes without a mapping of its own. */
-const fallbackText = (t: TFunction, fallback: Fallback) => {
-  switch (fallback.kind) {
-    case 'field':
-      return t('fallbackField', { target: fallback.target });
-    case 'itself':
-      return t('fallbackItself', { target: fallback.target });
-    case 'whole':
-      return t('fallbackWhole', { target: fallback.target });
-    case 'entries':
-      return t('fallbackEntries', { target: fallback.target });
-    case 'calculation':
-      return t('fallbackCalculation', { target: fallback.target });
-    case 'notWritten':
-      return t('fallbackNotWritten');
-    default:
-      return '';
-  }
-};
+type SetMappings = (values: Record<string, string>) => void;
 
 const problemText = (t: TFunction, { code, params }: Problem) => {
   switch (code) {
-    case 'noObject':
-      return t('problemNoObject');
-    case 'noField':
-      return t('problemNoField', params);
+    case 'notMapped':
+      return t('problemNotMapped');
     case 'notAField':
       return t('problemNotAField', params);
-    case 'objectNotAField':
-      return t('problemObjectNotAField', params);
     case 'wrongType':
       return params.at ? t('problemWrongTypeAt', params) : t('problemWrongType', params);
     case 'missingComponent':
@@ -73,28 +52,44 @@ const viewMessageText = (t: TFunction, { code, params }: NonNullable<MappingView
   }
 };
 
-/** The mapping of a row: saved when the field is left or Enter is pressed; Escape restores it. */
-const MappingField = ({ row, readonly, onChange }: { row: MappingRow; readonly: boolean; onChange: (value: string) => void }) => {
+/**
+ * The mapping of a row: saved when the field is left or Enter is pressed; Enter in an empty field takes the suggestion,
+ * Escape restores the field.
+ */
+const MappingField = ({
+  row,
+  result,
+  readonly,
+  onChange
+}: {
+  row: MappingRow;
+  result: boolean;
+  readonly: boolean;
+  onChange: (value: string) => void;
+}) => {
   const { t } = useTranslation();
   const [value, setValue] = useState(row.value);
-  const commit = () => {
-    if (value.trim() !== row.value) {
-      onChange(value.trim());
+  const commit = (next: string) => {
+    if (next.trim() !== row.value) {
+      onChange(next.trim());
     }
   };
+  const empty = result ? t('placeholderNotWritten') : t('placeholderNotMapped');
   return (
     <Flex direction='column' gap={1}>
       <Input
         value={value}
         list={FIELDS}
         disabled={readonly}
-        placeholder={fallbackText(t, row.fallback)}
+        placeholder={row.suggestion ? t('placeholderSuggestion', { field: row.suggestion, empty }) : empty}
         aria-label={row.name}
         onChange={event => setValue(event.target.value)}
-        onBlur={commit}
+        onBlur={() => commit(value)}
         onKeyDown={event => {
           if (event.key === 'Enter') {
-            commit();
+            const next = value.trim() || row.suggestion;
+            setValue(next);
+            commit(next);
           } else if (event.key === 'Escape') {
             setValue(row.value);
           }
@@ -111,14 +106,16 @@ const MappingTable = ({
   title,
   column,
   rows,
+  result,
   readonly,
   onChange
 }: {
   title: string;
   column: string;
   rows: MappingRow[];
+  result: boolean;
   readonly: boolean;
-  onChange: (key: string, value: string) => void;
+  onChange: SetMappings;
 }) => {
   const { t } = useTranslation();
   return (
@@ -139,7 +136,13 @@ const MappingTable = ({
               <TableCell className='align-top text-n700'>{row.type}</TableCell>
               <TableCell>
                 {/* a new value from the extension starts the field again */}
-                <MappingField key={row.value} row={row} readonly={readonly} onChange={value => onChange(row.key, value)} />
+                <MappingField
+                  key={row.value}
+                  row={row}
+                  result={result}
+                  readonly={readonly}
+                  onChange={value => onChange({ [row.key]: value })}
+                />
               </TableCell>
             </TableRow>
           ))}
@@ -149,45 +152,54 @@ const MappingTable = ({
   );
 };
 
-const Detail = ({ label, value }: { label: string; value: string }) => {
+const RuleTaskMapping = ({ view, onChange }: { view: MappingView; onChange: SetMappings }) => {
   const { t } = useTranslation();
-  return (
-    <Flex direction='column' gap={1}>
-      <span className='text-xs text-n700'>{label}</span>
-      <code>{value || t('notSet')}</code>
-    </Flex>
+  const suggested = Object.fromEntries(
+    [...view.inputs, ...view.results].filter(row => !row.value && row.suggestion).map(row => [row.key, row.suggestion])
   );
-};
-
-const RuleTaskMapping = ({ view, onChange }: { view: MappingView; onChange: (key: string, value: string) => void }) => {
-  const { t } = useTranslation();
   return (
     <Flex direction='column' gap={3} className='p-3'>
       <Flex direction='column' gap={1}>
         <h2 className='m-0 text-base font-semibold'>{view.name || t('ruleTask')}</h2>
         <span className='text-xs text-n700'>{t('location', { process: view.process, pid: view.pid })}</span>
       </Flex>
-      <Flex gap={4} className='flex-wrap'>
-        <Detail label={t('decision')} value={view.decision} />
-        <Detail label={t('inputObject')} value={view.inputObject} />
-        <Detail label={t('outputObject')} value={view.outputObject} />
+      <Flex direction='column' gap={1}>
+        <span className='text-xs text-n700'>{t('decision')}</span>
+        <code>{view.decision || t('notSet')}</code>
       </Flex>
       {view.message ? (
         <Message variant='warning' message={viewMessageText(t, view.message)} />
       ) : (
         <>
-          <span className='text-xs text-n700'>{view.readonly ? t('readonly') : t('help')}</span>
+          <Flex alignItems='center' justifyContent='space-between' gap={2} className='flex-wrap'>
+            <span className='text-xs text-n700'>{view.readonly ? t('readonly') : t('help')}</span>
+            <Button
+              icon={IvyIcons.Rule}
+              disabled={view.readonly || Object.keys(suggested).length === 0}
+              onClick={() => onChange(suggested)}
+            >
+              {t('mapSuggested')}
+            </Button>
+          </Flex>
           <datalist id={FIELDS}>
             {view.fields.map(field => (
               <option key={field} value={field} />
             ))}
           </datalist>
           <Flex gap={4} className='flex-wrap items-start'>
-            <MappingTable title={t('inputs')} column={t('inputColumn')} rows={view.inputs} readonly={view.readonly} onChange={onChange} />
+            <MappingTable
+              title={t('inputs')}
+              column={t('inputColumn')}
+              rows={view.inputs}
+              result={false}
+              readonly={view.readonly}
+              onChange={onChange}
+            />
             <MappingTable
               title={t('results')}
               column={t('resultColumn')}
               rows={view.results}
+              result={true}
               readonly={view.readonly}
               onChange={onChange}
             />
@@ -200,7 +212,7 @@ const RuleTaskMapping = ({ view, onChange }: { view: MappingView; onChange: (key
 
 export const RuleMapping = ({ messenger }: { messenger: Messenger }) => {
   const { t } = useTranslation();
-  const { state, setMapping } = useViewState(messenger);
+  const { state, setMappings } = useViewState(messenger);
   switch (state.kind) {
     case 'noDesigner':
       return <PanelMessage icon={IvyIcons.InfoCircle} message={t('noDesigner')} />;
@@ -215,6 +227,6 @@ export const RuleMapping = ({ messenger }: { messenger: Messenger }) => {
     case 'error':
       return <PanelMessage icon={IvyIcons.ErrorXMark} message={t('loadError', { message: state.message })} />;
     case 'mapping':
-      return <RuleTaskMapping view={state.view} onChange={setMapping} />;
+      return <RuleTaskMapping view={state.view} onChange={setMappings} />;
   }
 };

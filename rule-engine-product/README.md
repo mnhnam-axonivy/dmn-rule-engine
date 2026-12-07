@@ -7,7 +7,7 @@ engine of Apache KIE: inside the Axon Ivy Engine, or an external one at a URL.
 The Axon Ivy Rules Engine is based on Kogito and Drools from the open source project Apache KIE.
 
 - **Business Rule Task**: a process element that evaluates a decision with your process data. Its mask names the
-  object the inputs come from and the object the results go to; inputs and results find their fields by name.
+  decision; each input and each result is mapped to process data in the Rule Mapping view of the VS Code extension.
 - **Rules change without deployment**: with a JIT executor, a new version of a model is live with the next
   evaluation. Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
 - **Start from your process data**: New DMN Rule in the menu of a project generates a ready-to-edit `.dmn` file from
@@ -84,33 +84,27 @@ The variables of the connector, in the variables of your application:
    [Create a DMN rule from your data classes](#4-create-a-dmn-rule-from-your-data-classes).
 2. Add the element **BusinessRuleTask** from *Extensions › Program Elements* to your process.
 3. Select the decision in the dropdown **DMN decision**. It lists every `.dmn` file of the project and its decisions.
-4. Choose the object the inputs come from and the object the results go to. Inputs and results find the fields of
-   these objects by their names, as **Map result to** does in Smart Workflow.
+4. Map its inputs and results in the **Rule Mapping** view of the VS Code extension: the panel **DMN Rules** opens
+   when you select the element. It lists the inputs and results of the decision, each with its type:
+   - an input reads a field, e.g. `in.invoice`, or a calculation, e.g. `in.amount + 1`;
+   - a result fills a field, e.g. `in.invoice.discountPercent`; a column of a row fills a field of its own.
+
+   An empty row suggests the field of its name: Enter takes it, **Map the suggested fields** takes all of them.
 
 | Group | Field | Meaning |
 | --- | --- | --- |
 | Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
-| Input | Read inputs from | The object the decision reads: a field like `in.invoice`, `in` itself, or a calculation. Each input reads the field of the object with its name: the input `orderAmount` reads `in.invoice.orderAmount`. A decision with one input reads the object itself if it has no such field: the input `invoice` that New DMN Rule creates reads `in.invoice`. |
-| Output | Map result to | The object the results fill: a field like `in.invoice`, or `in` itself. The result of a decision fills the field named like the decision. Else a structure, e.g. the row of a table with several output columns, fills the fields named like its columns, and the other fields of the object keep their values. Else the result of the only decision is the object itself, e.g. a number for `in.invoice.discountPercent`, or a list. Empty: the results are not written. |
 
-The mask is the same for every decision: the inscription API builds it without the configuration of the element, and
-the names do the mapping.
+The mask is the same for every decision: the inscription API builds it without the configuration of the element. The
+mappings are stored in the element under keys like `decision[invoice-discount#invoice_discount].input.invoice`. The
+Rule Mapping view needs a Designer that shares the selected element with other extensions.
 
-**Single fields.** To map an input or a result to a field of another name, or an input to a calculation, select the
-element and use the **Rule Mapping** panel of the VS Code extension. It needs a Designer that shares the selected
-element with other extensions. A mapping there overrides the name: the input reads its process data, the result fills
-its field. The other columns of that decision fill the fields of the output object named like them; without an output
-object they are not written.
-
-Before it calls the DMN engine, the Business Rule Task checks the objects against the model. An input or a result
-without a field of its name is the BPMN error `rule:engine:mapping`, and so is a structure or a list of the model that
-its field cannot hold: a field the model needs that the data class lacks, or that has another type. A field of the data
-class that the model does not have is a warning in the Runtime Log, once per element, e.g. after the data class got a
-new field.
-
-An element that chooses no object, for example one saved before its mask had them, finds the fields by name in the
-whole process data as before: an input `customerTier` reads the field `customerTier` of the process data, also of a
-nested data class, and a result fills the field with its name. The Runtime Log says so; choose the objects to end it.
+Before it calls the DMN engine, the Business Rule Task checks the mappings against the model. An input without a
+mapping is the BPMN error `rule:engine:mapping`, which names the inputs to map, and so is a result mapped to something
+that is no field, or a structure or a list of the model that its field cannot hold: a field the model needs that the
+data class lacks, or that has another type. A result without a mapping is not written. A field of the data class that
+the model does not have is a warning in the Runtime Log, once per element, e.g. after the data class got a new field.
+An element saved before the Rule Mapping view has no mappings: nothing is found by name, map its inputs and results.
 
 **Types.** This version maps these types, in both directions:
 
@@ -160,7 +154,7 @@ catches all of them.
 | `rule:engine:timeout` | The DMN engine did not answer within `RuleEngine.TimeoutSeconds`. |
 | `rule:engine:unreachable` | No DMN engine: the external engine at `RuleEngine.Url` does not answer, or the application has neither `rule-engine-jit` nor `RuleEngine.Url`. |
 | `rule:engine:dmn` | Unknown model, no active version, unknown decision, invalid DMN file, a DMN file with a type that is not supported, failed evaluation. The error attribute `ruleEngineCode` holds the code, e.g. `NO_ACTIVE_VERSION`. |
-| `rule:engine:mapping` | No decision selected, no object for the inputs, an input or a result without a field of its name, a result that does not fit its field, or process data or a field of a type that is not supported. |
+| `rule:engine:mapping` | No decision selected, an input without a mapping, a result mapped to no field, a result that does not fit its field, or process data or a field of a type that is not supported. |
 
 ### 4. Create a DMN rule from your data classes
 

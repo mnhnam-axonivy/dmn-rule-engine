@@ -12,12 +12,12 @@ The Axon Ivy Designer extension (`axonivy.vscode-designer-14`): this extension a
 
 ## Rule Mapping
 
-Selecting a Business Rule Task in a process opens the **Rule Mapping** view in the panel, next to its inscription. It lists the inputs and the results of the chosen decision, from the `.dmn` file of its model, each with its type and where it goes:
+Selecting a Business Rule Task in a process opens the **Rule Mapping** view in the panel, next to its inscription: the only place where its inputs and results are mapped. It lists the inputs and the results of the chosen decision, from the `.dmn` file of its model, each with its type and its mapping:
 
-- **Empty**: by name, as the placeholder shows, e.g. `By name: in.invoice.discountPercent`. Each input reads the field of the object of the section Input with its name, each result fills the field of the object of the section Output.
-- **A mapping of its own**: an input reads a field or a calculation, e.g. `in.amount + 1`; a result fills a field, e.g. `in.order.discount`. The other results of its decision still go by name.
+- **An input** reads a field, e.g. `in.invoice`, or a calculation, e.g. `in.amount + 1`. Every input needs a mapping: without one the task fails.
+- **A result** fills a field, e.g. `in.invoice.discountPercent`. A result without a mapping is not written.
 
-A change is saved into the task when the field is left or Enter is pressed; an empty field removes the mapping. Suggestions come from the process data, and a field that is missing or of another type is marked, as the task would fail when it runs. The Designer reads and saves the task through its engine: the inscription of the task reloads after a change.
+An empty row suggests the field of its name, closest to `in`: Enter takes it, **Map the suggested fields** takes all of them. A change is saved into the task when the field is left or Enter is pressed; an empty field removes the mapping. The fields of the process data are suggestions, and a field that is missing or of another type is marked, as the task would fail when it runs. The Designer reads and saves the task through its engine: the inscription of the task reloads after a change.
 
 ## The decision table
 

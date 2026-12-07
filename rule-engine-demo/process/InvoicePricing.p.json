@@ -74,8 +74,11 @@
         "javaClass" : "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig" : {
           "decision" : "invoice-discount#invoice_discount",
-          "input" : "in.invoice",
-          "output" : "in.invoice"
+          "decision[invoice-discount#invoice_discount].input.invoice" : "in.invoice",
+          "decision[invoice-discount#invoice_discount].output.discountPercent" : "in.invoice.discountPercent",
+          "decision[invoice-discount#invoice_discount].output.discountReason" : "in.invoice.discountReason",
+          "decision[invoice-discount#invoice_discount].output.specialDiscountPercent" : "in.invoice.specialDiscountPercent",
+          "decision[invoice-discount#invoice_discount].output.specialDiscountReason" : "in.invoice.specialDiscountReason"
         }
       },
       "visual" : {
