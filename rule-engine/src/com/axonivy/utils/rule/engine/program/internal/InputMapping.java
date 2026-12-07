@@ -17,14 +17,12 @@ import com.axonivy.utils.rule.engine.mapping.ValueConverter;
  * The inputs of a decision, read from the one object the mapping of the element chooses: each input reads the field
  * of the object with its name. A decision with a single input reads the object itself if it has no such field, e.g.
  * <code>in.invoice</code> for the input <code>invoice</code> that New DMN Rule creates from the data class Invoice.
- * <p>An input mapped on its own, in the Rule Mapping panel, reads its process data instead: a field or a
- * calculation.</p>
  */
 final class InputMapping {
 
   private interface Errors {
     String NO_OBJECT = "No object for the input(s) %s of %s. Choose the object they come from in the section Input "
-        + "of the Business Rule Task '%s', e.g. in.order, or map them in its Rule Mapping panel.";
+        + "of the Business Rule Task '%s', e.g. in.order.";
     String NO_FIELDS = "The object %s has no field for the input(s) %s of %s: each input reads the field with its name. Choose "
         + "another object in the section Input of the Business Rule Task '%s', or add the fields to its data class.";
     String WRONG_INPUT = "%s of %s has the type %s, but %s gives a value of the type %s. Choose process data of that "
@@ -59,10 +57,9 @@ final class InputMapping {
     this.selection = selection;
   }
 
-  /** @return whether the element chooses the object of the inputs, or maps one of them on its own */
-  boolean mapped(List<String> inputs) {
-    return element.mapping(Conf.INPUT) != null
-        || inputs.stream().anyMatch(input -> element.mapping(selection.inputKey(input)) != null);
+  /** @return whether the element chooses the object of the inputs */
+  boolean mapped() {
+    return element.mapping(Conf.INPUT) != null;
   }
 
   /**
@@ -81,29 +78,19 @@ final class InputMapping {
   }
 
   private List<Source> sources(List<String> inputs, Map<String, MappedType> types, ProcessData data) {
-    var sources = new ArrayList<Source>();
-    var byName = new ArrayList<String>();
-    for (String input : inputs) {
-      String own = element.mapping(selection.inputKey(input));
-      if (own == null) {
-        byName.add(input);
-      } else {
-        sources.add(new Source(input, types.getOrDefault(input, NO_TYPE), own, data.fieldType(own).orElse(null),
-            data.value(own)));
-      }
-    }
-    if (byName.isEmpty()) {
-      return sources;
-    }
     String object = element.mapping(Conf.INPUT);
     if (object == null) {
-      throw RuleErrors.mapping(Errors.NO_OBJECT.formatted(byName, selection.described(), element.name()));
+      if (inputs.isEmpty()) {
+        return List.of();
+      }
+      throw RuleErrors.mapping(Errors.NO_OBJECT.formatted(inputs, selection.described(), element.name()));
     }
     // read once: it may be a calculation
     Object value = data.value(object);
     Type type = data.fieldType(object).orElse(value == null ? null : value.getClass());
+    var sources = new ArrayList<Source>();
     var missing = new ArrayList<String>();
-    for (String input : byName) {
+    for (String input : inputs) {
       MappedType inputType = types.getOrDefault(input, NO_TYPE);
       String name = FeelNames.toFieldName(input);
       Optional<Type> field = type == null ? Optional.empty() : FieldLocator.fieldType(type, name);

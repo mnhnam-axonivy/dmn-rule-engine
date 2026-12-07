@@ -112,26 +112,6 @@ class TestBusinessRuleTask {
     assertThat(MockDmnEngine.calls("evaluate")).hasSize(1);
   }
 
-  /**
-   * A single mapping of the Rule Mapping panel overrides the name: here age and score. The other input and the other
-   * column of the row go by name.
-   */
-  @Test
-  void ownMappings_overrideTheNames(BpmClient client) {
-    storeOffer(List.of("product", "score:number"), "name", "age:number");
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offer\":{\"product\":\"Lamp\",\"score\":3}}"));
-
-    TestData result = run(client, "ownMappings", sampleData());
-
-    assertThat(result.getErrorMessage()).isNull();
-    JsonNode input = MockDmnEngine.calls("evaluate").get(0).input();
-    assertThat(input.get("name").asString()).as("by name: in.customer.name").isEqualTo("Jane Doe");
-    assertThat(input.get("age").asInt()).as("its own mapping, a calculation: in.amount + 1").isEqualTo(1501);
-    assertThat(result.getPoints()).as("its own mapping: in.points").isEqualTo(3);
-    assertThat(result.getRecommendation().getProduct()).as("the other column, by name").isEqualTo("Lamp");
-    assertThat(result.getRecommendation().getScore()).as("mapped elsewhere").isNull();
-  }
-
   @Test
   void wholeModel_everyResultGoesToTheFieldWithItsName(BpmClient client) {
     TestStore.store("mock-all", decisions("mock-all", "approved:boolean", "nextStep", "points:number"), VersionSource.API,

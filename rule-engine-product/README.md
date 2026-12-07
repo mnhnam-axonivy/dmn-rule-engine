@@ -96,12 +96,6 @@ The variables of the connector, in the variables of your application:
 The mask is the same for every decision: the inscription API builds it without the configuration of the element, and
 the names do the mapping.
 
-**Single fields.** To map an input or a result to a field of another name, or an input to a calculation, select the
-element and use the **Rule Mapping** panel of the VS Code extension. It needs a Designer that shares the selected
-element with other extensions. A mapping there overrides the name: the input reads its process data, the result fills
-its field. The other columns of that decision fill the fields of the output object named like them; without an output
-object they are not written.
-
 Before it calls the DMN engine, the Business Rule Task checks the objects against the model. An input or a result
 without a field of its name is the BPMN error `rule:engine:mapping`, and so is a structure or a list of the model that
 its field cannot hold: a field the model needs that the data class lacks, or that has another type. A field of the data

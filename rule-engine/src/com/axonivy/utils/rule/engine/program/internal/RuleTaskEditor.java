@@ -18,10 +18,8 @@ public class RuleTaskEditor {
   public static final String DECISION_HELP = String.join("\n",
       "A decision of a .dmn file of this project.",
       "New file: Axon Ivy > New > DMN Rule in the menu of the project.");
-  public static final String INPUT_HELP = "Each input reads the field with its name, e.g. in.order. Other fields: "
-      + "Rule Mapping panel.";
-  public static final String OUTPUT_HELP = "Each result fills the field with its name, e.g. in.order. Other fields: "
-      + "Rule Mapping panel.";
+  public static final String INPUT_HELP = "Each input reads the field with its name, e.g. in.order.";
+  public static final String OUTPUT_HELP = "Each result fills the field with its name, e.g. in.order.";
   public static final String INPUT_LABEL = "Read inputs from:";
   public static final String OUTPUT_LABEL = "Map result to:";
   public static final String NOT_SUPPORTED = EditorTexts.NOT_SUPPORTED;
