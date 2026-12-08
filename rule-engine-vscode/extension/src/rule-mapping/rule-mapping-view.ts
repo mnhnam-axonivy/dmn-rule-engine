@@ -19,15 +19,8 @@ import { createWebViewContent, webviewRoot } from '../page/webview-helper';
 import { projectOf } from '../project-paths';
 import { parseDmn, type DmnModel } from './dmn-model';
 import { mappingView, OBJECT_KEYS, parseChoice, RULE_TASK_CLASS } from './mapping-view';
-import {
-  ReadyNotification,
-  SelectRuleNotification,
-  SetMappingNotification,
-  StateNotification,
-  type MappingChange,
-  type ViewState
-} from './rule-mapping-protocol';
-import { ruleElements } from './rule-task';
+import { ReadyNotification, SetMappingNotification, StateNotification, type MappingChange, type ViewState } from './rule-mapping-protocol';
+import { ruleName } from './rule-task';
 
 export const RULE_MAPPING_VIEW = 'dmnRuleEngine.ruleMapping';
 const WEBVIEW = 'rule-mapping';
@@ -44,7 +37,7 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 /**
  * The Rule Mapping view: opens with the button Rule Mapping of the mask of a DMN Rule, i.e. a Business Rule Task, and
- * maps its inputs and results on their own; the DMN Rules of its process are its tabs. The Designer reads the task, its process data and saves its mapping through its engine; the
+ * maps its inputs and results on their own. The Designer reads the task, its process data and saves its mapping through its engine; the
  * model comes from its .dmn file. The view reads all again when the process file or a .dmn file changes.
  */
 export class RuleMappingView implements WebviewViewProvider, Disposable {
@@ -79,7 +72,6 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     this.viewListeners = [
       this.messenger.onNotification(ReadyNotification, () => this.post(), fromView),
       this.messenger.onNotification(SetMappingNotification, change => this.save(change), fromView),
-      this.messenger.onNotification(SelectRuleNotification, pid => this.selectRule(pid), fromView),
       view.onDidDispose(() => {
         if (this.view === view) {
           this.disposeView();
@@ -102,13 +94,6 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     this.selected = element;
     this.watch(element);
     await this.load(true);
-  }
-
-  /** Another DMN Rule of the process of this view, from its tab. */
-  private async selectRule(pid: string) {
-    if (this.selected && pid !== this.selected.pid) {
-      await this.select({ ...this.selected, pid });
-    }
   }
 
   private async load(reveal: boolean) {
@@ -142,24 +127,21 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
       }
       const uri = Uri.parse(element.uri);
       const choice = parseChoice(config.userConfig.decision);
-      const [info, model, processRules] = await Promise.all([
+      const [info, model, name] = await Promise.all([
         designer.processData(element),
         choice ? this.model(uri, choice.model) : undefined,
-        this.rules(uri)
+        this.ruleName(uri, element.pid)
       ]);
       if (current()) {
-        const name = processRules.find(rule => rule.pid === element.pid)?.name;
-        // the process file may not have it yet
-        const rules = name === undefined ? [...processRules, { pid: element.pid, name: element.pid }] : processRules;
         const source = {
-          name: name ?? element.pid,
+          name,
           process: processName(uri),
           pid: element.pid,
           userConfig: config.userConfig,
           readonly: config.readonly,
           model
         };
-        this.show({ kind: 'mapping', view: mappingView(source, info), rules });
+        this.show({ kind: 'mapping', view: mappingView(source, info) });
       }
     } catch (error) {
       if (current()) {
@@ -183,12 +165,12 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     }
   }
 
-  /** The DMN Rules of the process: the tabs of this view. */
-  private async rules(process: Uri) {
+  /** The name of the DMN Rule in its process file; its pid while the file does not have it. */
+  private async ruleName(process: Uri, pid: string) {
     try {
-      return ruleElements(JSON.parse(new TextDecoder().decode(await workspace.fs.readFile(process))));
+      return ruleName(JSON.parse(new TextDecoder().decode(await workspace.fs.readFile(process))), pid) ?? pid;
     } catch {
-      return [];
+      return pid;
     }
   }
 

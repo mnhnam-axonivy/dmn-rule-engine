@@ -12,7 +12,7 @@ The Axon Ivy Designer extension (`axonivy.vscode-designer-14`): this extension a
 
 ## Rule Mapping
 
-The **Rule Mapping** button of the mask of a DMN Rule, i.e. a Business Rule Task, opens the **DMN Rules** view in the panel, next to its inscription, with a tab for each DMN Rule of the process, its own selected. There you choose the two objects of the DMN Rule:
+The **Rule Mapping** button of the mask of a DMN Rule, i.e. a Business Rule Task, opens the **DMN Rules** view in the panel, next to its inscription, for that DMN Rule. There you choose the two objects of the DMN Rule:
 
 - **Inputs from**: the object the inputs come from, e.g. `in.invoice`. Each input reads the field of the object with its name; a decision with one input reads the object itself if it has no such field.
 - **Results to**: the object the results go to. Each result fills the field of the object with its name; without an object the results are not written.

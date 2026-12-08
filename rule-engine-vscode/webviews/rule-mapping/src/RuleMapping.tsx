@@ -9,18 +9,14 @@ import {
   TableCell,
   TableHead,
   TableHeader,
-  TableRow,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger
+  TableRow
 } from '@axonivy/ui-components';
 import { IvyIcons } from '@axonivy/ui-icons';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Messenger } from 'vscode-messenger-webview';
-import type { Fallback, MappingChange, MappingRow, MappingView, Problem, RuleTab } from './protocol';
+import type { Fallback, MappingChange, MappingRow, MappingView, Problem } from './protocol';
 import { useViewState } from './useViewState';
 
 const FIELDS = 'rule-mapping-fields';
@@ -218,35 +214,9 @@ const RuleTaskMapping = ({ view, onChange }: { view: MappingView; onChange: (cha
   );
 };
 
-/** A tab for each DMN Rule of the process. */
-const RuleTabs = ({
-  rules,
-  view,
-  onSelect,
-  onChange
-}: {
-  rules: RuleTab[];
-  view: MappingView;
-  onSelect: (pid: string) => void;
-  onChange: (change: MappingChange) => void;
-}) => (
-  <Tabs value={view.pid} onValueChange={onSelect}>
-    <TabsList>
-      {rules.map(rule => (
-        <TabsTrigger key={rule.pid} value={rule.pid}>
-          {rule.name}
-        </TabsTrigger>
-      ))}
-    </TabsList>
-    <TabsContent value={view.pid}>
-      <RuleTaskMapping view={view} onChange={onChange} />
-    </TabsContent>
-  </Tabs>
-);
-
 export const RuleMapping = ({ messenger }: { messenger: Messenger }) => {
   const { t } = useTranslation();
-  const { state, setObject, selectRule } = useViewState(messenger);
+  const { state, setObject } = useViewState(messenger);
   switch (state.kind) {
     case 'noDesigner':
       return <PanelMessage icon={IvyIcons.InfoCircle} message={t('noDesigner')} />;
@@ -261,6 +231,6 @@ export const RuleMapping = ({ messenger }: { messenger: Messenger }) => {
     case 'error':
       return <PanelMessage icon={IvyIcons.ErrorXMark} message={t('loadError', { message: state.message })} />;
     case 'mapping':
-      return <RuleTabs rules={state.rules} view={state.view} onSelect={selectRule} onChange={setObject} />;
+      return <RuleTaskMapping view={state.view} onChange={setObject} />;
   }
 };

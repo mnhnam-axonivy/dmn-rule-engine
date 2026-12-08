@@ -35,15 +35,12 @@ export type MappingView = {
   message?: { code: ViewMessageCode; params: Record<string, string> };
 };
 
-/** A DMN Rule of the process, i.e. a Business Rule Task: a tab of the view. */
-export type RuleTab = { pid: string; name: string };
-
 export type ViewState =
   | { kind: 'noRuleTask' }
   | { kind: 'noDesigner' }
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'mapping'; view: MappingView; rules: RuleTab[] };
+  | { kind: 'mapping'; view: MappingView };
 
 /** The object of the inputs or of the results: an empty value removes it. */
 export type MappingChange = { key: 'input' | 'output'; value: string };
@@ -51,5 +48,3 @@ export type MappingChange = { key: 'input' | 'output'; value: string };
 export const StateNotification: NotificationType<ViewState> = { method: 'ruleMapping/state' };
 export const ReadyNotification: NotificationType<void> = { method: 'ruleMapping/ready' };
 export const SetMappingNotification: NotificationType<MappingChange> = { method: 'ruleMapping/set' };
-/** Another DMN Rule of the process, by its pid. */
-export const SelectRuleNotification: NotificationType<string> = { method: 'ruleMapping/selectRule' };
