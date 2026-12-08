@@ -6,6 +6,7 @@
   "DMN Rule {0}": "DMN Rule {0}",
   "{0} has no field that can be a column of a decision table.": "{0} has no field that can be a column of a decision table.",
   "Cannot save the mapping: {0}": "Cannot save the mapping: {0}",
-  "The process {0} is not in an Axon Ivy project of the workspace.": "The process {0} is not in an Axon Ivy project of the workspace.",
-  "Cannot choose the new rule as the decision of the task: {0}": "Cannot choose the new rule as the decision of the task: {0}"
+  "Select one of the available projects": "Select one of the available projects",
+  "The Axon Ivy Designer does not share the data classes of its engine: New DMN Rule needs a newer Designer.": "The Axon Ivy Designer does not share the data classes of its engine: New DMN Rule needs a newer Designer.",
+  "The Axon Ivy Engine does not know the project {0}.": "The Axon Ivy Engine does not know the project {0}."
 }

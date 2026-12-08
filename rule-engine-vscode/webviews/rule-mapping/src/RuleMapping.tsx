@@ -1,5 +1,4 @@
 import {
-  Button,
   Flex,
   Input,
   Message,
@@ -10,14 +9,18 @@ import {
   TableCell,
   TableHead,
   TableHeader,
-  TableRow
+  TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger
 } from '@axonivy/ui-components';
 import { IvyIcons } from '@axonivy/ui-icons';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Messenger } from 'vscode-messenger-webview';
-import type { Fallback, MappingChange, MappingRow, MappingView, Problem } from './protocol';
+import type { Fallback, MappingChange, MappingRow, MappingView, Problem, RuleTab } from './protocol';
 import { useViewState } from './useViewState';
 
 const FIELDS = 'rule-mapping-fields';
@@ -168,30 +171,17 @@ const MappingTable = ({ title, column, target, rows }: { title: string; column: 
   );
 };
 
-const RuleTaskMapping = ({
-  view,
-  onChange,
-  onNewRule
-}: {
-  view: MappingView;
-  onChange: (change: MappingChange) => void;
-  onNewRule: () => void;
-}) => {
+const RuleTaskMapping = ({ view, onChange }: { view: MappingView; onChange: (change: MappingChange) => void }) => {
   const { t } = useTranslation();
   return (
     <Flex direction='column' gap={3} className='p-3'>
       <Flex direction='column' gap={1}>
-        <h2 className='m-0 text-base font-semibold'>{view.name || t('ruleTask')}</h2>
+        <h2 className='m-0 text-base font-semibold'>{t('ruleTitle', { name: view.name })}</h2>
         <span className='text-xs text-n700'>{t('location', { process: view.process, pid: view.pid })}</span>
       </Flex>
-      <Flex gap={3} className='flex-wrap items-end'>
-        <Flex direction='column' gap={1}>
-          <span className='text-xs text-n700'>{t('decision')}</span>
-          <code>{view.decision || t('notSet')}</code>
-        </Flex>
-        <Button icon={IvyIcons.Plus} disabled={view.readonly} title={t('newRuleHelp')} onClick={onNewRule}>
-          {t('newRule')}
-        </Button>
+      <Flex direction='column' gap={1}>
+        <span className='text-xs text-n700'>{t('decision')}</span>
+        <code>{view.decision || t('notSet')}</code>
       </Flex>
       <datalist id={FIELDS}>
         {view.fields.map(field => (
@@ -228,9 +218,35 @@ const RuleTaskMapping = ({
   );
 };
 
+/** A tab for each DMN Rule of the process. */
+const RuleTabs = ({
+  rules,
+  view,
+  onSelect,
+  onChange
+}: {
+  rules: RuleTab[];
+  view: MappingView;
+  onSelect: (pid: string) => void;
+  onChange: (change: MappingChange) => void;
+}) => (
+  <Tabs value={view.pid} onValueChange={onSelect}>
+    <TabsList>
+      {rules.map(rule => (
+        <TabsTrigger key={rule.pid} value={rule.pid}>
+          {rule.name}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+    <TabsContent value={view.pid}>
+      <RuleTaskMapping view={view} onChange={onChange} />
+    </TabsContent>
+  </Tabs>
+);
+
 export const RuleMapping = ({ messenger }: { messenger: Messenger }) => {
   const { t } = useTranslation();
-  const { state, setObject, newRule } = useViewState(messenger);
+  const { state, setObject, selectRule } = useViewState(messenger);
   switch (state.kind) {
     case 'noDesigner':
       return <PanelMessage icon={IvyIcons.InfoCircle} message={t('noDesigner')} />;
@@ -245,6 +261,6 @@ export const RuleMapping = ({ messenger }: { messenger: Messenger }) => {
     case 'error':
       return <PanelMessage icon={IvyIcons.ErrorXMark} message={t('loadError', { message: state.message })} />;
     case 'mapping':
-      return <RuleTaskMapping view={state.view} onChange={setObject} onNewRule={newRule} />;
+      return <RuleTabs rules={state.rules} view={state.view} onSelect={selectRule} onChange={setObject} />;
   }
 };

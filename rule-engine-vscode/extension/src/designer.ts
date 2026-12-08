@@ -6,6 +6,18 @@ export const DESIGNER_EXTENSION = 'axonivy.vscode-designer-14';
 /** An element of a process and the .p.json file of its process, as the Designer passes it to the command of a button. */
 export type ProcessElement = { app: string; project: string; pid: string; uri: string };
 
+/** A project as the engine addresses it: its application and its name. */
+export type ProjectContext = { app: string; project: string };
+
+/** A data class as the engine compiled it, its field types as the data class editor names them. */
+export type EngineDataClass = {
+  name: string;
+  fullQualifiedName: string;
+  packageName: string;
+  path: string;
+  fields: { name: string; type: string; simpleType: string; description: string }[];
+};
+
 /** The configuration of a program element: its Java class and the values of its editor, by their keys. */
 export type ProgramConfig = { javaClass: string; userConfig: Record<string, string>; readonly: boolean };
 
@@ -15,7 +27,10 @@ export type ProcessData = {
   types: Record<string, { attribute: string; type: string; simpleType?: string; description?: string }[]>;
 };
 
-/** What this extension uses of the exports of the Designer, see extension/src/api/designer-api.ts of vscode-designer. */
+/**
+ * What this extension uses of the exports of the Designer, see extension/src/api/designer-api.ts of vscode-designer.
+ * The Rule Mapping view needs the first three; New DMN Rule the data classes.
+ */
 export type DesignerApi = {
   /** @returns the configuration of a program element; undefined for another element */
   programConfig(element: ProcessElement): Promise<ProgramConfig | undefined>;
@@ -23,6 +38,14 @@ export type DesignerApi = {
   saveProgramConfig(element: ProcessElement, values: Record<string, string | undefined>): Promise<unknown[]>;
   /** The process data an element reads, as the fields of its editor see it. */
   processData(element: ProcessElement): Promise<ProcessData>;
+  /** @returns the project of a project directory of the workspace, as the engine addresses it; undefined if unknown */
+  project?(projectDirectory: string): Promise<ProjectContext | undefined>;
+  /**
+   * The data classes of a project and of the projects it requires, as the engine compiled them.
+   *
+   * @throws while the engine does not run
+   */
+  dataClasses?(project: ProjectContext): Promise<EngineDataClass[]>;
 };
 
 const isDesignerApi = (exports: unknown): exports is DesignerApi => {

@@ -16,21 +16,16 @@ public class RuleTaskEditor {
   public static final String DECISION_GROUP = "📋 Decision";
   public static final String DECISION_HELP = String.join("\n",
       "A decision of a .dmn file of this project.",
-      "New DMN Rule creates one; Rule Mapping chooses the objects of its inputs and results.");
+      "New file: Axon Ivy > New > DMN Rule in the menu of the project.",
+      "Its inputs and results: Rule Mapping, in the DMN Rules view of VS Code.");
   public static final String NOT_SUPPORTED = EditorTexts.NOT_SUPPORTED;
   private static final String DECISION_LABEL = "DMN decision:";
 
   /**
-   * The buttons run a command of the VS Code extension with the element; the inscription API has no button yet, so a
+   * The button runs a command of the VS Code extension with the element; the inscription API has no button yet, so a
    * label in this form stands for one, see the inscription view of the process editor.
    */
-  private static final String EXTENSION = "axonivy.dmn-rule-engine";
-  public static final String NEW_RULE_BUTTON = button("New DMN Rule", "dmnRuleEngine.newDmnRule");
-  public static final String RULE_MAPPING_BUTTON = button("Rule Mapping", "dmnRuleEngine.showRuleMapping");
-
-  private static String button(String label, String command) {
-    return "button: " + label + " | " + EXTENSION + "+" + command;
-  }
+  public static final String RULE_MAPPING_BUTTON = "button: Rule Mapping | axonivy.dmn-rule-engine+dmnRuleEngine.showRuleMapping";
 
   public void editor(ProgramUiBuilder ui) {
     List<ProjectModel> models = ProjectModel.of(currentProject());
@@ -39,7 +34,6 @@ public class RuleTaskEditor {
             .label(DECISION_LABEL)
             .items(DecisionItems.of(models))
             .create())
-        .add(ui.label(NEW_RULE_BUTTON).create())
         .add(ui.label(RULE_MAPPING_BUTTON).create())
         .add(ui.label(DECISION_HELP).multiline().create())
         .create();

@@ -1,7 +1,7 @@
-import type { DataClass, ProcessObject } from '../data-classes/data-class';
+import type { DataClass } from '../data-classes/data-class';
 import { dmnObjects, type JavaField } from '../data-classes/java-objects';
 import { generateDmn } from '../dmn/dmn-generator';
-import type { PageObject } from './page-protocol';
+import type { PageDataClass } from './page-protocol';
 
 const javaTypes = (dataClasses: DataClass[]) =>
   new Map<string, JavaField[]>(dataClasses.map(dataClass => [dataClass.fullQualifiedName, dataClass.fields]));
@@ -9,28 +9,24 @@ const javaTypes = (dataClasses: DataClass[]) =>
 /** List<com.acme.Line> is List<Line>. */
 export const simpleTypeName = (type: string) => type.replace(/(?:[\w$]+\.)+([\w$]+)/g, '$1');
 
-/** The objects of the process data with their data classes; a field is used when it can be a column, as the DMN file is written. */
-export const pageObjects = (objects: ProcessObject[], dataClasses: DataClass[]): PageObject[] => {
+/** The data classes sorted by name; a field is used when it can be a column, as the DMN file is written. */
+export const pageDataClasses = (dataClasses: DataClass[]): PageDataClass[] => {
   const types = javaTypes(dataClasses);
-  return objects.flatMap(({ path, dataClass: fullQualifiedName }) => {
-    const dataClass = dataClasses.find(candidate => candidate.fullQualifiedName === fullQualifiedName);
-    if (!dataClass) {
-      return [];
-    }
-    const usedFields = new Set(
-      dmnObjects(types, [fullQualifiedName])
-        .get(fullQualifiedName)
-        ?.fields.map(field => field.name)
-    );
-    return [
-      {
-        path,
-        dataClass: dataClass.name,
-        namespace: dataClass.namespace,
-        fields: dataClass.fields.map(field => ({ name: field.name, type: simpleTypeName(field.type), used: usedFields.has(field.name) }))
-      }
-    ];
-  });
+  return dataClasses
+    .map(({ fullQualifiedName, name, namespace, fields }) => {
+      const usedFields = new Set(
+        dmnObjects(types, [fullQualifiedName])
+          .get(fullQualifiedName)
+          ?.fields.map(field => field.name)
+      );
+      return {
+        fullQualifiedName,
+        name,
+        namespace,
+        fields: fields.map(field => ({ name: field.name, type: simpleTypeName(field.type), used: usedFields.has(field.name) }))
+      };
+    })
+    .sort((first, second) => first.name.localeCompare(second.name) || first.namespace.localeCompare(second.namespace));
 };
 
 /** The DMN file of the rule, or the data class without a field that can be a column. */

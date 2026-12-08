@@ -17,18 +17,17 @@ import type { DesignerApi, ProcessElement } from '../designer';
 import { ivyProjects } from '../ivy-projects';
 import { createWebViewContent, webviewRoot } from '../page/webview-helper';
 import { projectOf } from '../project-paths';
-import { newRuleForTask } from '../rule-task-commands';
 import { parseDmn, type DmnModel } from './dmn-model';
 import { mappingView, OBJECT_KEYS, parseChoice, RULE_TASK_CLASS } from './mapping-view';
 import {
-  NewRuleNotification,
   ReadyNotification,
+  SelectRuleNotification,
   SetMappingNotification,
   StateNotification,
   type MappingChange,
   type ViewState
 } from './rule-mapping-protocol';
-import { elementName } from './rule-task';
+import { ruleElements } from './rule-task';
 
 export const RULE_MAPPING_VIEW = 'dmnRuleEngine.ruleMapping';
 const WEBVIEW = 'rule-mapping';
@@ -44,8 +43,8 @@ const processName = (uri: Uri) =>
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * The Rule Mapping view: opens with the button Rule Mapping of the mask of a Business Rule Task and maps its inputs and
- * results on their own. The Designer reads the task, its process data and saves its mapping through its engine; the
+ * The Rule Mapping view: opens with the button Rule Mapping of the mask of a DMN Rule, i.e. a Business Rule Task, and
+ * maps its inputs and results on their own; the DMN Rules of its process are its tabs. The Designer reads the task, its process data and saves its mapping through its engine; the
  * model comes from its .dmn file. The view reads all again when the process file or a .dmn file changes.
  */
 export class RuleMappingView implements WebviewViewProvider, Disposable {
@@ -80,7 +79,7 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     this.viewListeners = [
       this.messenger.onNotification(ReadyNotification, () => this.post(), fromView),
       this.messenger.onNotification(SetMappingNotification, change => this.save(change), fromView),
-      this.messenger.onNotification(NewRuleNotification, () => this.newRule(), fromView),
+      this.messenger.onNotification(SelectRuleNotification, pid => this.selectRule(pid), fromView),
       view.onDidDispose(() => {
         if (this.view === view) {
           this.disposeView();
@@ -103,6 +102,13 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     this.selected = element;
     this.watch(element);
     await this.load(true);
+  }
+
+  /** Another DMN Rule of the process of this view, from its tab. */
+  private async selectRule(pid: string) {
+    if (this.selected && pid !== this.selected.pid) {
+      await this.select({ ...this.selected, pid });
+    }
   }
 
   private async load(reveal: boolean) {
@@ -136,21 +142,24 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
       }
       const uri = Uri.parse(element.uri);
       const choice = parseChoice(config.userConfig.decision);
-      const [info, model, name] = await Promise.all([
+      const [info, model, processRules] = await Promise.all([
         designer.processData(element),
         choice ? this.model(uri, choice.model) : undefined,
-        this.elementName(uri, element.pid)
+        this.rules(uri)
       ]);
       if (current()) {
+        const name = processRules.find(rule => rule.pid === element.pid)?.name;
+        // the process file may not have it yet
+        const rules = name === undefined ? [...processRules, { pid: element.pid, name: element.pid }] : processRules;
         const source = {
-          name,
+          name: name ?? element.pid,
           process: processName(uri),
           pid: element.pid,
           userConfig: config.userConfig,
           readonly: config.readonly,
           model
         };
-        this.show({ kind: 'mapping', view: mappingView(source, info) });
+        this.show({ kind: 'mapping', view: mappingView(source, info), rules });
       }
     } catch (error) {
       if (current()) {
@@ -174,29 +183,12 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     }
   }
 
-  private async elementName(process: Uri, pid: string) {
+  /** The DMN Rules of the process: the tabs of this view. */
+  private async rules(process: Uri) {
     try {
-      return elementName(JSON.parse(new TextDecoder().decode(await workspace.fs.readFile(process))), pid) ?? '';
+      return ruleElements(JSON.parse(new TextDecoder().decode(await workspace.fs.readFile(process))));
     } catch {
-      return '';
-    }
-  }
-
-  /** A new rule for the task of this view: its decision and the objects it reads and fills become those of the task. */
-  private async newRule() {
-    const element = this.selected;
-    const designer = this.designer;
-    if (!element || !designer) {
-      return;
-    }
-    const values = await newRuleForTask(this.context, this.messenger, designer, element);
-    if (values) {
-      await designer
-        .saveProgramConfig(element, values)
-        .catch((error: unknown) =>
-          window.showErrorMessage(l10n.t('Cannot choose the new rule as the decision of the task: {0}', messageOf(error)))
-        );
-      await this.load(false);
+      return [];
     }
   }
 

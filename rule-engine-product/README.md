@@ -11,8 +11,8 @@ The Axon Ivy Rules Engine is based on Kogito and Drools from the open source pro
   and inputs and results find their fields by name.
 - **Rules change without deployment**: with a JIT executor, a new version of a model is live with the next
   evaluation. Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
-- **Start from your process data**: New DMN Rule in the mask of a Business Rule Task generates a
-  ready-to-edit `.dmn` file from fields of your data classes, and you only fill in the rules.
+- **Start from your process data**: New DMN Rule in the menu of a project generates a ready-to-edit `.dmn` file from
+  fields of your data classes, and you only fill in the rules.
 - **Small or official**: the JIT executor in the project `rule-engine-jit` runs inside the Axon Ivy Engine, with
   nothing beside it. For more, an external DMN engine in Docker: the JIT executor of Apache KIE, or a decision service
   built from your `.dmn` files.
@@ -163,17 +163,18 @@ catches all of them.
 
 With the VS Code extension in `rule-engine-vscode` of this repository, beside the Axon Ivy Designer extension:
 
-1. Click **New DMN Rule** in the mask of the Business Rule Task, then enter the
-   name of the rule, e.g. `member-discount`. It writes `dmn/<name>.dmn` into the project of the task with a default
+1. Right-click a file of the project and choose **Axon Ivy › New › New DMN Rule**, or run **Axon Ivy: New DMN Rule**
+   in the command palette, then enter its name, e.g. `member-discount`. It writes `dmn/<name>.dmn` with a default
    table. The name must not be taken by another rule of the project. A model is named after its file: use a name
    that no `.dmn` file of the projects it requires has either, the extension does not check them yet.
-2. A page opens. Choose an object of the process data of the task as input, e.g. `in.invoice`, and one as output:
-   the fields of their data classes become the columns. **Create decision table** writes the table and chooses its
-   decision, **Inputs from** and **Results to** for the task: each input and each column finds the field with its
-   name. **Skip** keeps the default table, a text in and a text out, to rename.
+2. A page opens. Choose a data class of the project or of the projects it requires as input, and one as output.
+   **Create decision table** writes the table from their fields; **Skip** keeps the default table, a text in and a
+   text out, to rename.
 3. Write your rules above the placeholder rule, in the DMN editor.
-4. **Rule Mapping** in the mask of the task opens its DMN Rules view: it shows where each input comes from and each
-   result goes; change **Inputs from** and **Results to** there.
+4. Select the decision in a Business Rule Task and click **Rule Mapping** in its mask: its DMN Rules view shows
+   where each input comes from and each result goes. Choose **Inputs from**, an object of the input data class, e.g.
+   `in.invoice`, and **Results to**, one with the fields of the output data class, e.g. `in.invoice` too: each column
+   fills the field with its name.
 
 The input data class is one input of the model, e.g. `invoice`, with a column per value down through the data
 classes it contains: `invoice.customer.tier`. The output data class types the result of the decision, with a column

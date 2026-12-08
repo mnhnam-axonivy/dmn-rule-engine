@@ -228,16 +228,13 @@ The Portal side is not in this repository: it was built on the Axon Ivy Portal 1
   change the same model at the same moment are not coordinated.
 - **Dropdown**: the inscription API of 14.0.1 has no single-select and no button. The decision dropdown is the
   multi-select widget, the first selected entry is used.
-- **New DMN Rule**: a `.dmn` file is created for a Business Rule Task, with the button New DMN Rule of its mask or
-  of its DMN Rules view in `rule-engine-vscode/`: its input and output are objects of the process data of the task,
-  which become the objects of the task with the new decision. The decision dropdown only selects decisions of existing
-  files.
-- **Buttons, simulated**: the core team plans a button for the masks of program elements that runs a command of a VS
-  Code extension. Until the inscription API has it, the mask declares labels like
-  `button: New DMN Rule | axonivy.dmn-rule-engine+dmnRuleEngine.newDmnRule`, which the process editor of
-  mnhnam-axonivy/process-editor#2 shows as buttons; the
-  Designer of mnhnam-axonivy/vscode-designer#15 runs the command with the element and saves the values it answers.
-  Another process editor shows the labels as text.
+- **New DMN Rule**: a `.dmn` file is created in the menu of a project, Axon Ivy > New > New DMN Rule of the VS Code
+  extension in `rule-engine-vscode/`. The Business Rule Task only selects decisions of existing files.
+- **A button, simulated**: the core team plans a button for the masks of program elements that runs a command of a VS
+  Code extension. Until the inscription API has it, the mask declares the label
+  `button: Rule Mapping | axonivy.dmn-rule-engine+dmnRuleEngine.showRuleMapping`, which the process editor of
+  mnhnam-axonivy/process-editor#2 shows as a button; the Designer of mnhnam-axonivy/vscode-designer#15 runs the
+  command with the element. Another process editor shows the label as text.
 - **The objects are chosen in a view of its own**: the inscription API builds the mask without the configuration of
   the element, so the mask cannot list the inputs and results of the chosen decision. The DMN Rules view of the VS Code
   extension does, next to the inscription: there the objects of the inputs and results are chosen, and each row shows

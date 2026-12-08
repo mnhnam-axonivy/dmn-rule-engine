@@ -3,6 +3,7 @@
   "extension.description": "DMN rules for Axon Ivy projects: decision tables from the data classes of a project.",
   "viewsContainer.dmnRuleEngine": "DMN Rules",
   "view.ruleMapping": "Rule Mapping",
-  "command.newDmnRule": "New DMN Rule for a Business Rule Task",
-  "command.showRuleMapping": "Rule Mapping of a Business Rule Task"
+  "command.newDmnRule": "New DMN Rule",
+  "category.axonIvy": "Axon Ivy",
+  "command.showRuleMapping": "Rule Mapping of a DMN Rule"
 }

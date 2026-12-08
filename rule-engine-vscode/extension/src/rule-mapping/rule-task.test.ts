@@ -1,34 +1,25 @@
-import { describe, expect, test } from 'vitest';
-import { elementId, elementName } from './rule-task';
+import { expect, test } from 'vitest';
+import { RULE_TASK_CLASS } from './mapping-view';
+import { ruleElements } from './rule-task';
+
+const rule = (id: string, name?: string | string[]) => ({ id, type: 'ProgramInterface', name, config: { javaClass: RULE_TASK_CLASS } });
 
 const process = {
   id: '19A8D1C0FFEE00A1',
   elements: [
     { id: 'f0', type: 'RequestStart', name: 'start' },
-    { id: 'f5', type: 'ProgramInterface', name: ['Business Rule Task', 'discount'] },
-    { id: 'f6', type: 'Script' },
-    { id: 'S10', type: 'EmbeddedProcess', name: 'sub', elements: [{ id: 'S10-f3', name: 'inner' }] }
+    rule('f5', ['Business Rule Task', 'discount']),
+    { id: 'f6', type: 'ProgramInterface', name: 'other program', config: { javaClass: 'com.acme.Other' } },
+    rule('f7'),
+    { id: 'S10', type: 'EmbeddedProcess', name: 'sub', elements: [rule('S10-f3', 'inner')] }
   ]
 };
 
-describe('elementName', () => {
-  test('the name of the element of the pid, its lines joined', () => {
-    expect(elementName(process, '19A8D1C0FFEE00A1-f5')).toBe('Business Rule Task discount');
-    expect(elementName(process, '19A8D1C0FFEE00A1-f0')).toBe('start');
-    expect(elementName(process, '19A8D1C0FFEE00A1-f6')).toBe('');
-  });
-
-  test('in an embedded sub process', () => {
-    expect(elementName(process, '19A8D1C0FFEE00A1-S10-f3')).toBe('inner');
-  });
-
-  test('no element of another pid', () => {
-    expect(elementName(process, '19A8D1C0FFEE00A1-f99')).toBeUndefined();
-    expect(elementName(undefined, '19A8D1C0FFEE00A1-f5')).toBeUndefined();
-  });
-});
-
-test('elementId', () => {
-  expect(elementId('19A8D1C0FFEE00A1-f5')).toBe('f5');
-  expect(elementId('19A8D1C0FFEE00A1-S10-f3')).toBe('S10-f3');
+test('the DMN Rules of a process, also in an embedded sub process, named without the line of their type', () => {
+  expect(ruleElements(process)).toEqual([
+    { pid: '19A8D1C0FFEE00A1-f5', name: 'discount' },
+    { pid: '19A8D1C0FFEE00A1-f7', name: 'f7' },
+    { pid: '19A8D1C0FFEE00A1-S10-f3', name: 'inner' }
+  ]);
+  expect(ruleElements(undefined)).toEqual([]);
 });

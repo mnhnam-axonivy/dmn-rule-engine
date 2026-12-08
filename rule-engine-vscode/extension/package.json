@@ -31,19 +31,26 @@
       {
         "command": "dmnRuleEngine.newDmnRule",
         "title": "%command.newDmnRule%",
-        "category": "DMN"
+        "category": "%category.axonIvy%"
       },
       {
         "command": "dmnRuleEngine.showRuleMapping",
         "title": "%command.showRuleMapping%",
-        "category": "DMN"
+        "category": "%category.axonIvy%"
       }
     ],
     "menus": {
+      "explorer.ivy.new": [
+        {
+          "command": "dmnRuleEngine.newDmnRule",
+          "when": "ivy:hasIvyProjects",
+          "group": "3@2"
+        }
+      ],
       "commandPalette": [
         {
           "command": "dmnRuleEngine.newDmnRule",
-          "when": "false"
+          "when": "ivy:hasIvyProjects"
         },
         {
           "command": "dmnRuleEngine.showRuleMapping",
