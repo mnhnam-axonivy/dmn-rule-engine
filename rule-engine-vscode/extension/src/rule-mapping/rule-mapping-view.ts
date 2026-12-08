@@ -181,9 +181,9 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
       return;
     }
     try {
-      await this.designer.saveProgramConfig(element, { [key]: value });
+      await this.designer.updateProgramConfig(element, { [key]: value });
     } catch (error) {
-      void window.showErrorMessage(l10n.t('Cannot save the mapping: {0}', messageOf(error)));
+      void window.showErrorMessage(l10n.t('Cannot change the DMN Rule: {0}', messageOf(error)));
     }
     await this.load(false);
   }

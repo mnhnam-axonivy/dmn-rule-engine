@@ -2,7 +2,7 @@
   "comesFrom": "Comes from",
   "decision": "Decision",
   "goesTo": "Goes to",
-  "help": "Choose the object the inputs come from and the object the results go to. Each input and result is mapped to the field of its name and type: a missing field, or one of another type, is an error. A change is saved when you leave the field or press Enter.",
+  "help": "Choose the object the inputs come from and the object the results go to. Each input and result is mapped to the field of its name and type: a missing field, or one of another type, is an error. A change goes into the process editor when you leave the field or press Enter, as an edit in the inscription: save the process to keep it.",
   "hintCalculation": "From the calculation {{- target}}: checked when the DMN Rule runs",
   "hintEntries": "Each entry fills the field of its name in this object",
   "hintItself": "The object itself",

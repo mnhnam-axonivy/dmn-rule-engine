@@ -10,7 +10,7 @@ import { toDataClasses } from './data-class';
  */
 export const projectDataClasses = async (projectDirectory: string) => {
   const api = await designerApi();
-  if (!api?.project || !api.dataClasses) {
+  if (!api) {
     throw new Error(l10n.t('The Axon Ivy Designer does not share the data classes of its engine: New DMN Rule needs a newer Designer.'));
   }
   const project = await api.project(projectDirectory);

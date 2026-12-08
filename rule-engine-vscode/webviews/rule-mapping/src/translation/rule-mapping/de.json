@@ -2,7 +2,7 @@
   "comesFrom": "Kommt aus",
   "decision": "Entscheidung",
   "goesTo": "Geht nach",
-  "help": "Wählen Sie das Objekt, aus dem die Eingaben kommen, und das Objekt, in das die Ergebnisse gehen. Jede Eingabe und jedes Ergebnis wird dem Feld mit seinem Namen und Typ zugeordnet: Ein fehlendes Feld oder eines mit anderem Typ ist ein Fehler. Eine Änderung wird gespeichert, wenn Sie das Feld verlassen oder Enter drücken.",
+  "help": "Wählen Sie das Objekt, aus dem die Eingaben kommen, und das Objekt, in das die Ergebnisse gehen. Jede Eingabe und jedes Ergebnis wird dem Feld mit seinem Namen und Typ zugeordnet: Ein fehlendes Feld oder eines mit anderem Typ ist ein Fehler. Eine Änderung geht in den Prozesseditor, wenn Sie das Feld verlassen oder Enter drücken, wie eine Änderung in der Inscription: Speichern Sie den Prozess, um sie zu behalten.",
   "hintCalculation": "Aus der Berechnung {{- target}}: geprüft, wenn die DMN-Regel läuft",
   "hintEntries": "Jeder Eintrag füllt das Feld seines Namens in diesem Objekt",
   "hintItself": "Das Objekt selbst",

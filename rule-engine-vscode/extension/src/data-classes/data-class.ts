@@ -1,4 +1,4 @@
-import type { EngineDataClass } from '../designer';
+import type { DataClass as EngineDataClass } from '../designer';
 import type { JavaField } from './java-objects';
 
 /** A data class, its field types as the engine names them, e.g. BigDecimal, com.acme.Customer or List<com.acme.Line>. */
