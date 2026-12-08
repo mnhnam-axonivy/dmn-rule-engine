@@ -11,7 +11,7 @@ The Axon Ivy Rules Engine is based on Kogito and Drools from the open source pro
   and inputs and results find their fields by name.
 - **Rules change without deployment**: with a JIT executor, a new version of a model is live with the next
   evaluation. Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
-- **Start from your process data**: New DMN Rule in the DMN Rules view of a Business Rule Task generates a
+- **Start from your process data**: New DMN Rule in the mask of a Business Rule Task generates a
   ready-to-edit `.dmn` file from fields of your data classes, and you only fill in the rules.
 - **Small or official**: the JIT executor in the project `rule-engine-jit` runs inside the Axon Ivy Engine, with
   nothing beside it. For more, an external DMN engine in Docker: the JIT executor of Apache KIE, or a decision service
@@ -163,7 +163,7 @@ catches all of them.
 
 With the VS Code extension in `rule-engine-vscode` of this repository, beside the Axon Ivy Designer extension:
 
-1. Select the Business Rule Task in its process and click **New DMN Rule** in its DMN Rules view, then enter the
+1. Click **New DMN Rule** in the mask of the Business Rule Task, then enter the
    name of the rule, e.g. `member-discount`. It writes `dmn/<name>.dmn` into the project of the task with a default
    table. The name must not be taken by another rule of the project. A model is named after its file: use a name
    that no `.dmn` file of the projects it requires has either, the extension does not check them yet.
@@ -172,8 +172,8 @@ With the VS Code extension in `rule-engine-vscode` of this repository, beside th
    decision, **Inputs from** and **Results to** for the task: each input and each column finds the field with its
    name. **Skip** keeps the default table, a text in and a text out, to rename.
 3. Write your rules above the placeholder rule, in the DMN editor.
-4. The DMN Rules view of the task shows where each input comes from and each result goes; change **Inputs from** and
-   **Results to** there.
+4. **Rule Mapping** in the mask of the task opens its DMN Rules view: it shows where each input comes from and each
+   result goes; change **Inputs from** and **Results to** there.
 
 The input data class is one input of the model, e.g. `invoice`, with a column per value down through the data
 classes it contains: `invoice.customer.tier`. The output data class types the result of the decision, with a column

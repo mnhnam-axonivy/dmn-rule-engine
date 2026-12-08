@@ -2,5 +2,7 @@
   "extension.displayName": "Axon Ivy DMN ルール",
   "extension.description": "Axon Ivy プロジェクトの DMN ルール: プロジェクトのデータクラスからデシジョンテーブルを作成します。",
   "viewsContainer.dmnRuleEngine": "DMN ルール",
-  "view.ruleMapping": "ルールマッピング"
+  "view.ruleMapping": "ルールマッピング",
+  "command.newDmnRule": "Business Rule Task の新しい DMN ルール",
+  "command.showRuleMapping": "Business Rule Task のルールマッピング"
 }

@@ -2,5 +2,7 @@
   "extension.displayName": "Axon Ivy DMN-Regeln",
   "extension.description": "DMN-Regeln für Axon Ivy-Projekte: Entscheidungstabellen aus den Datenklassen eines Projekts.",
   "viewsContainer.dmnRuleEngine": "DMN-Regeln",
-  "view.ruleMapping": "Regelzuordnung"
+  "view.ruleMapping": "Regelzuordnung",
+  "command.newDmnRule": "Neue DMN-Regel für einen Business Rule Task",
+  "command.showRuleMapping": "Regelzuordnung eines Business Rule Task"
 }

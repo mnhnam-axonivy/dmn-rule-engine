@@ -27,6 +27,30 @@
     "onCustomEditor:ivy.glspDiagram"
   ],
   "contributes": {
+    "commands": [
+      {
+        "command": "dmnRuleEngine.newDmnRule",
+        "title": "%command.newDmnRule%",
+        "category": "DMN"
+      },
+      {
+        "command": "dmnRuleEngine.showRuleMapping",
+        "title": "%command.showRuleMapping%",
+        "category": "DMN"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "dmnRuleEngine.newDmnRule",
+          "when": "false"
+        },
+        {
+          "command": "dmnRuleEngine.showRuleMapping",
+          "when": "false"
+        }
+      ]
+    },
     "viewsContainers": {
       "panel": [
         {

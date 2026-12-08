@@ -254,15 +254,17 @@ class TestProjectDmn {
 
     assertThat(ui.groups).as("the decision: the objects of its inputs and results are chosen in the DMN Rules view")
         .containsExactly(RuleTaskEditor.DECISION_GROUP);
-    assertThat(ui.labels).containsExactly(RuleTaskEditor.DECISION_HELP);
-    assertThat(RuleTaskEditor.DECISION_HELP).contains("DMN Rules view");
+    assertThat(ui.labels).as("the buttons that run the commands of the VS Code extension, then the help")
+        .containsExactly(RuleTaskEditor.NEW_RULE_BUTTON, RuleTaskEditor.RULE_MAPPING_BUTTON, RuleTaskEditor.DECISION_HELP);
+    assertThat(RuleTaskEditor.NEW_RULE_BUTTON)
+        .isEqualTo("button: New DMN Rule | axonivy.dmn-rule-engine+dmnRuleEngine.newDmnRule");
     assertThat(ui.fields.get(0)).isEqualTo(Conf.DECISION);
     var decisions = ui.selects.get(Conf.DECISION);
     assertThat(decisions).extracting(SelectItem::id).contains(
         "discount#discount",
         "invoice-approval#riskLevel", "invoice-approval#approval", "invoice-approval#dueDate",
         "invoice-approval");
-    assertThat(decisions).extracting(SelectItem::label).as("files are created in the DMN Rules view")
+    assertThat(decisions).extracting(SelectItem::label).as("files are created with the button New DMN Rule")
         .doesNotContain("New DMN...");
     var discount = decisions.stream().filter(item -> item.id().equals("discount#discount")).findFirst().orElseThrow();
     assertThat(discount.label()).isEqualTo("discount › discount");
