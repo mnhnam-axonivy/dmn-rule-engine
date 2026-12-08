@@ -1,11 +1,11 @@
 import { XMLValidator } from 'fast-xml-parser';
 import { expect, test } from 'vitest';
-import { toDataClasses } from '../data-classes/data-class';
+import { processDataClasses } from '../data-classes/data-class';
 import { ruleDmn } from '../page/page-data';
 import { type DmnField, type DmnObject, type DmnRule, generateDmn, generateTemplate } from './dmn-generator';
 import { decisionName } from './dmn-names';
-// the data classes of rule-engine-test as the engine answers the Designer
-import engineDataClasses from './fixtures/rule-engine-test-data-classes.json';
+// the process data of a Business Rule Task of rule-engine-test, as the engine answers meta/scripting/in
+import processData from './fixtures/rule-test-process-data.json';
 
 const object = (fullQualifiedName: string, fields: DmnField[]): DmnObject => ({
   dataClass: fullQualifiedName.slice(fullQualifiedName.lastIndexOf('.') + 1),
@@ -121,7 +121,7 @@ test('the template reads a text and gives a text', () => {
 
 test('the files that RuleEngineJitTest of rule-engine-test runs in the DMN engine', async () => {
   // New DMN Rule on the data classes of rule-engine-test, as the page writes it: every type the connector maps
-  const dataClasses = toDataClasses(engineDataClasses);
+  const dataClasses = processDataClasses(processData);
   const generated = ruleDmn(
     'generated-rule',
     'com.axonivy.utils.rule.engine.test.TestData',

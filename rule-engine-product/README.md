@@ -167,13 +167,13 @@ With the VS Code extension in `rule-engine-vscode` of this repository, beside th
    name of the rule, e.g. `member-discount`. It writes `dmn/<name>.dmn` into the project of the task with a default
    table. The name must not be taken by another rule of the project. A model is named after its file: use a name
    that no `.dmn` file of the projects it requires has either, the extension does not check them yet.
-2. A page opens. Choose a data class of the project or of the projects it requires as input, and one as output.
-   **Create decision table** writes the table from their fields and chooses its decision as the decision of the task;
-   **Skip** keeps the default table, a text in and a text out, to rename.
+2. A page opens. Choose an object of the process data of the task as input, e.g. `in.invoice`, and one as output:
+   the fields of their data classes become the columns. **Create decision table** writes the table and chooses its
+   decision, **Inputs from** and **Results to** for the task: each input and each column finds the field with its
+   name. **Skip** keeps the default table, a text in and a text out, to rename.
 3. Write your rules above the placeholder rule, in the DMN editor.
-4. In the DMN Rules view of the task, choose **Inputs from**, the object of the input data class, e.g. `in.invoice`,
-   and **Results to**, an object with the fields of the output data class, e.g. `in.invoice` too: each input and each
-   column finds the field with its name.
+4. The DMN Rules view of the task shows where each input comes from and each result goes; change **Inputs from** and
+   **Results to** there.
 
 The input data class is one input of the model, e.g. `invoice`, with a column per value down through the data
 classes it contains: `invoice.customer.tier`. The output data class types the result of the decision, with a column

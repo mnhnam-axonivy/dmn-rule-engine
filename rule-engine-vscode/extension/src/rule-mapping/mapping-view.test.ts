@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { describe, expect, test } from 'vitest';
-import engineDataClasses from '../dmn/fixtures/rule-engine-test-data-classes.json';
+import invoicePricing from '../dmn/fixtures/invoice-pricing-process-data.json';
 import { parseDmn, type DmnModel } from './dmn-model';
 import type { VariableInfo } from './java-type-check';
 import { mappingView, OBJECT_KEYS, parseChoice, toFieldName, type RuleTaskSource } from './mapping-view';
@@ -192,11 +192,8 @@ describe('the view says why it has no rows', () => {
 
 test('the Business Rule Task of the demo: the invoice itself, the discount columns into its fields', () => {
   const demo = parseDmn(readFileSync(new URL('../../../../rule-engine-demo/dmn/invoice-discount.dmn', import.meta.url), 'utf8'));
-  // the process data of InvoicePricing, as the engine answers the Designer
-  const types = Object.fromEntries(
-    engineDataClasses.map(dataClass => [dataClass.fullQualifiedName, dataClass.fields.map(({ name, type }) => ({ attribute: name, type }))])
-  );
-  const demoInfo: VariableInfo = { variables: [field('in', 'com.axonivy.utils.rule.engine.demo.InvoicePricingData')], types };
+  // the process data of InvoicePricing, as the engine answers meta/scripting/in
+  const demoInfo: VariableInfo = invoicePricing;
   const process = JSON.parse(readFileSync(new URL('../../../../rule-engine-demo/process/InvoicePricing.p.json', import.meta.url), 'utf8'));
   const task = process.elements.find((element: { id: string }) => element.id === 'f4');
   const view = mappingView(
