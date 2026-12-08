@@ -43,8 +43,7 @@ public final class RuleEngine {
   private RuleEngine() {}
 
   /**
-   * @throws com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException without rule-engine-jit and
-   *           without an engine answering at RuleEngine.Url
+   * @return the client of the internal JIT executor
    */
   public static RuleEngineClient client() {
     return client(RuleEngineConfig.fromVariables());

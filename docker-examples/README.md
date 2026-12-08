@@ -1,8 +1,8 @@
 # DMN engines in Docker
 
-Two external DMN engines for the rule engine connector, both of Apache KIE 10.2.0, the release of the connector. The
-connector uses the engine at the variable `RuleEngine.Url` when the application has no project `rule-engine-jit`; it
-asks the engine what it is.
+Two external DMN engines, both of Apache KIE 10.2.0, the release of the connector. **The connector no longer uses
+them**: it evaluates the rules with the JIT executor of Apache KIE inside the Axon Ivy Engine, and `RuleEngine.Url` is
+not used.
 
 | Folder | Engine | URL | Rules at runtime |
 | --- | --- | --- | --- |
@@ -16,8 +16,7 @@ cd docker-examples/jit-executor && docker compose up -d
 cd docker-examples/dmn-engine && docker compose up -d --build
 ```
 
-Then set `RuleEngine.Url` of the application to one of them, in the variables of the application, and deploy it
-without the project `rule-engine-jit`. The Runtime Log says which engine evaluates the rules, e.g. *Rule engine: the
+Before, the variable `RuleEngine.Url` of the application named one of them. The Runtime Log says which engine evaluates the rules, e.g. *Rule engine: the
 rules are evaluated by the DMN engine at http://localhost:8091, they cannot be changed at runtime.*
 
 `smoke-test.sh` checks both with the model `invoice-discount` of the demo, and `RuleEngineContainerTest` of

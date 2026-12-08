@@ -4,7 +4,7 @@ import java.time.Duration;
 
 import com.axonivy.utils.rule.engine.utils.IvyVar;
 
-/** @param url the external engine, ignored if the application has rule-engine-jit; null if not set */
+/** @param url an external engine, not used: the connector evaluates with its internal JIT executor; null if not set */
 public record RuleEngineConfig(
     Duration timeout,
     String url) {

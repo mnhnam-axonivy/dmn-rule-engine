@@ -1,8 +1,7 @@
 # yaml-language-server: $schema=https://json-schema.axonivy.com/14.0/config/variables.json
 Variables:
   RuleEngine:
-    # External DMN engine, e.g. http://localhost:8090; not used if the application has rule-engine-jit.
-    # A JIT executor keeps the rules editable at runtime, a decision service does not.
+    # Not used: the rules are evaluated by the JIT executor of Apache KIE inside the Ivy Engine.
     Url: ""
     # Seconds a decision may take before the BPMN error rule:engine:timeout.
     TimeoutSeconds: "10"

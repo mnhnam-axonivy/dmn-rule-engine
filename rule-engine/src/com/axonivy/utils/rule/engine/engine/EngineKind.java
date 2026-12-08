@@ -3,7 +3,7 @@ package com.axonivy.utils.rule.engine.engine;
 /** Only a JIT executor lets rules change at runtime: each call carries the DMN file of the active version. */
 public enum EngineKind {
 
-  /** The project rule-engine-jit of the application. */
+  /** The JIT executor of Apache KIE inside the Ivy Engine. */
   INTERNAL_JIT("the internal JIT executor", true),
   /** A JIT runner at RuleEngine.Url. */
   EXTERNAL_JIT("the JIT executor at %s", true),

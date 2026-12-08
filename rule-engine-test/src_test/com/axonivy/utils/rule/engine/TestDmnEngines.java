@@ -20,7 +20,6 @@ import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException;
 import com.axonivy.utils.rule.engine.engine.internal.Engines;
-import com.axonivy.utils.rule.engine.engine.internal.JitProject;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
 import com.axonivy.utils.rule.engine.program.internal.RuleErrors;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskExecutor;
@@ -35,7 +34,7 @@ import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 import ch.ivyteam.ivy.bpm.engine.client.BpmClient;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 
-/** rule-engine-jit of this application, and the mocks of this project as external engines. */
+/** The internal JIT executor of the connector, and the mocks of this project as external engines. */
 @IvyProcessTest(enableWebServer = true)
 class TestDmnEngines {
 
@@ -59,15 +58,14 @@ class TestDmnEngines {
 
   @Test
   @SuppressWarnings("unchecked")
-  void applicationWithRuleEngineJit_evaluatesWithTheInternalJitExecutor() {
+  void evaluatesWithTheInternalJitExecutor() {
     RuleEngine.engine(null);
 
-    assertThat(JitProject.present()).as("rule-engine-test requires rule-engine-jit").isTrue();
     RuleEngineClient client = RuleEngine.client();
     assertThat(client.kind()).isEqualTo(EngineKind.INTERNAL_JIT);
     assertThat(client.editable()).isTrue();
     assertThat(client.url()).isNull();
-    assertThat(client.validate(DISCOUNT).valid()).as("the real engine of rule-engine-jit").isTrue();
+    assertThat(client.validate(DISCOUNT).valid()).as("the real engine of Apache KIE").isTrue();
     assertThat((Map<String, Object>) RuleManagement.info().result()).as("what the Portal shows")
         .containsEntry("engine", "INTERNAL_JIT").containsEntry("editable", true);
   }
@@ -98,7 +96,7 @@ class TestDmnEngines {
   @Test
   void noEngine_isUnreachable() {
     assertThatThrownBy(() -> external(null)).isInstanceOf(RuleEngineUnreachableException.class)
-        .hasMessageContaining("deploy the project rule-engine-jit").hasMessageContaining("RuleEngine.Url");
+        .hasMessageContaining("RuleEngine.Url");
     assertThatThrownBy(() -> external("http://127.0.0.1:9")).isInstanceOf(RuleEngineUnreachableException.class)
         .hasMessageContaining("not reachable at http://127.0.0.1:9");
   }
