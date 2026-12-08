@@ -24,6 +24,9 @@ export type ProcessData = {
   types: Record<string, { attribute: string; type: string; simpleType?: string; description?: string }[]>;
 };
 
+/** A project as the engine names it, e.g. the one of a process element. */
+export type ProjectContext = { app: string; project: string };
+
 /** What this extension uses of the exports of the Designer, see extension/src/api/designer-api.ts of vscode-designer. */
 export type DesignerApi = {
   /** Fires when the selection of the active process editor changes: its first selected element, or undefined. */
@@ -31,9 +34,9 @@ export type DesignerApi = {
   /**
    * The data classes of a project and of the projects it requires, as the engine compiled them.
    *
-   * @throws while the engine does not run or does not know the project
+   * @throws while the engine does not run
    */
-  dataClasses(projectDirectory: string): Promise<EngineDataClass[]>;
+  dataClasses(context: ProjectContext): Promise<EngineDataClass[]>;
   /** @returns the configuration of a program element; undefined for another element */
   programConfig(element: ProcessElement): Promise<ProgramConfig | undefined>;
   /** Saves values into the configuration of a program element: an empty value removes its key, the others keep theirs. */

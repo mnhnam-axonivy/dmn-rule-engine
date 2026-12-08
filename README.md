@@ -228,8 +228,9 @@ The Portal side is not in this repository: it was built on the Axon Ivy Portal 1
   change the same model at the same moment are not coordinated.
 - **Dropdown**: the inscription API of 14.0.1 has no single-select and no button. The decision dropdown is the
   multi-select widget, the first selected entry is used.
-- **New DMN Rule**: a `.dmn` file is created in the menu of a project, Axon Ivy > New > New DMN Rule of the VS Code
-  extension in `rule-engine-vscode/`. The Business Rule Task only selects decisions of existing files.
+- **New DMN Rule**: a `.dmn` file is created for a Business Rule Task, with the button New DMN Rule of its DMN Rules
+  view in `rule-engine-vscode/`: the data classes come from the project of the task, and the new decision becomes its
+  decision. The mask of the task only selects decisions of existing files.
 - **The objects are chosen in a view of its own**: the inscription API builds the mask without the configuration of
   the element, so the mask cannot list the inputs and results of the chosen decision. The DMN Rules view of the VS Code
   extension does, next to the inscription: there the objects of the inputs and results are chosen, and each row shows

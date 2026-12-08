@@ -262,7 +262,7 @@ class TestProjectDmn {
         "discount#discount",
         "invoice-approval#riskLevel", "invoice-approval#approval", "invoice-approval#dueDate",
         "invoice-approval");
-    assertThat(decisions).extracting(SelectItem::label).as("files are created in the menu of the project")
+    assertThat(decisions).extracting(SelectItem::label).as("files are created in the DMN Rules view")
         .doesNotContain("New DMN...");
     var discount = decisions.stream().filter(item -> item.id().equals("discount#discount")).findFirst().orElseThrow();
     assertThat(discount.label()).isEqualTo("discount › discount");

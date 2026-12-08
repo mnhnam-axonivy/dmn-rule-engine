@@ -14,12 +14,22 @@ import {
 import type { Messenger } from 'vscode-messenger';
 import type { WebviewIdMessageParticipant } from 'vscode-messenger-common';
 import type { DesignerApi, ProcessElement } from '../designer';
+import { projectDataClasses } from '../data-classes/project-data-classes';
 import { ivyProjects } from '../ivy-projects';
+import { newRuleFile } from '../new-dmn-rule';
+import { openDmnRulePage } from '../page/dmn-rule-page';
 import { createWebViewContent, webviewRoot } from '../page/webview-helper';
 import { projectOf } from '../project-paths';
 import { parseDmn, type DmnModel } from './dmn-model';
 import { mappingView, OBJECT_KEYS, parseChoice, RULE_TASK_CLASS } from './mapping-view';
-import { ReadyNotification, SetMappingNotification, StateNotification, type MappingChange, type ViewState } from './rule-mapping-protocol';
+import {
+  NewRuleNotification,
+  ReadyNotification,
+  SetMappingNotification,
+  StateNotification,
+  type MappingChange,
+  type ViewState
+} from './rule-mapping-protocol';
 import { elementName } from './rule-task';
 
 export const RULE_MAPPING_VIEW = 'dmnRuleEngine.ruleMapping';
@@ -72,6 +82,7 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     this.viewListeners = [
       this.messenger.onNotification(ReadyNotification, () => this.post(), fromView),
       this.messenger.onNotification(SetMappingNotification, change => this.save(change), fromView),
+      this.messenger.onNotification(NewRuleNotification, () => this.newRule(), fromView),
       view.onDidDispose(() => {
         if (this.view === view) {
           this.disposeView();
@@ -171,6 +182,33 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     } catch {
       return '';
     }
+  }
+
+  /**
+   * A new rule for the selected task, in the project of its process: its data classes come from the project of the
+   * task, and its decision becomes the decision of the task.
+   */
+  private async newRule() {
+    const element = this.selected;
+    const designer = this.designer;
+    if (!element || !designer) {
+      return;
+    }
+    const process = Uri.parse(element.uri);
+    const project = projectOf(process.fsPath, await ivyProjects());
+    if (!project) {
+      void window.showErrorMessage(l10n.t('The process {0} is not in an Axon Ivy project of the workspace.', process.fsPath));
+      return;
+    }
+    const file = await newRuleFile(project);
+    if (!file) {
+      return;
+    }
+    openDmnRulePage(this.context, this.messenger, {
+      ...file,
+      dataClasses: () => projectDataClasses(designer, { app: element.app, project: element.project }),
+      onCreated: decision => designer.saveProgramConfig(element, { decision: `${file.model}#${decision}` })
+    });
   }
 
   private async save({ key, value }: MappingChange) {
