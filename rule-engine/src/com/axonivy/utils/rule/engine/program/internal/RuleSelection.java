@@ -59,10 +59,6 @@ record RuleSelection(String model, String decision) {
     return inputNames(Errors.VERSION.formatted(version.version(), model), info);
   }
 
-  List<String> inputNames(DmnModelInfo info) {
-    return inputNames(Errors.FILE.formatted(model), info);
-  }
-
   private List<String> inputNames(String source, DmnModelInfo info) {
     if (decision == null) {
       return info.inputNames();

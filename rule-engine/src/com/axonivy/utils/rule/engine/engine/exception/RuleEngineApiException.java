@@ -22,7 +22,6 @@ public class RuleEngineApiException extends RuleEngineException {
   public static final String FIELDS_CHANGED = "FIELDS_CHANGED";
   public static final String UNSUPPORTED_TYPE = "UNSUPPORTED_TYPE";
   /** The engine is a decision service: no versions at runtime. */
-  public static final String NOT_EDITABLE = "NOT_EDITABLE";
   /** The external engine refused the credentials of the REST client ruleEngine. */
   public static final String UNAUTHORIZED = "UNAUTHORIZED";
   public static final String UNKNOWN = "UNKNOWN";

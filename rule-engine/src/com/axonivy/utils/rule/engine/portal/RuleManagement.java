@@ -19,7 +19,6 @@ import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.DmnFile;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
-import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.portal.internal.RuleManagementAnswers;
 import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
@@ -35,7 +34,7 @@ import ch.ivyteam.ivy.environment.Ivy;
  * Backend of the Portal tab "Rule Management", called through the callable sub process Portal/RuleManagement.
  * <p>The Portal does not depend on this project, so only JDK types cross (String, Integer, Boolean, List, Map). Every
  * call answers <code>result</code> and <code>error</code>: null on success, else <code>code</code> (TIMEOUT,
- * UNREACHABLE, FAILED or a {@link RuleEngineApiException} code), <code>message</code> and <code>details</code>.</p>
+ * FAILED or a {@link RuleEngineApiException} code), <code>message</code> and <code>details</code>.</p>
  */
 public final class RuleManagement {
 
@@ -43,7 +42,6 @@ public final class RuleManagement {
   public static final String EDITOR_START = "editRule(String,Number)";
 
   public static final String TIMEOUT = "TIMEOUT";
-  public static final String UNREACHABLE = "UNREACHABLE";
   public static final String FAILED = "FAILED";
 
   private interface Errors {
@@ -61,7 +59,8 @@ public final class RuleManagement {
     String ENGINE = "engine";
     String ENGINE_DESCRIPTION = "engineDescription";
     String EDITABLE = "editable";
-    String ENGINE_ERROR = "engineError";
+    String INTERNAL_JIT = "INTERNAL_JIT";
+    String INTERNAL_JIT_DESCRIPTION = "the internal JIT executor";
   }
 
   private interface Logs {
@@ -72,22 +71,15 @@ public final class RuleManagement {
   private RuleManagement() {}
 
   /**
-   * @return editorLink (null without rule-engine-editor), engine (an EngineKind name), engineDescription and editable;
-   *         engineError if no engine answers
+   * @return editorLink (null without rule-engine-editor), engine, engineDescription and editable: the JIT executor
+   *         inside the Ivy Engine, INTERNAL_JIT, whose rules can always be edited
    */
   public static RuleManagementAnswer info() {
     var info = new LinkedHashMap<String, Object>();
     info.put(Info.EDITOR_LINK, editorLink());
-    try {
-      var client = RuleEngine.client();
-      info.put(Info.ENGINE, client.kind().name());
-      info.put(Info.ENGINE_DESCRIPTION, client.description());
-      info.put(Info.EDITABLE, client.editable());
-    } catch (RuleEngineException ex) {
-      info.put(Info.ENGINE, null);
-      info.put(Info.EDITABLE, false);
-      info.put(Info.ENGINE_ERROR, ex.getMessage());
-    }
+    info.put(Info.ENGINE, Info.INTERNAL_JIT);
+    info.put(Info.ENGINE_DESCRIPTION, Info.INTERNAL_JIT_DESCRIPTION);
+    info.put(Info.EDITABLE, true);
     return new RuleManagementAnswer(info, null);
   }
 
@@ -96,9 +88,7 @@ public final class RuleManagement {
     return answer(() -> {
       var store = VersionStore.current();
       var models = new TreeMap<String, Map<String, Object>>(String.CASE_INSENSITIVE_ORDER);
-      // a decision service evaluates the project files, never the stored versions
-      var stored = RuleEngine.client().editable() ? store.models() : List.<String>of();
-      for (String name : stored) {
+      for (String name : store.models()) {
         var versions = store.versions(name);
         Integer activeVersion = active(versions).map(ModelVersion::version).orElse(null);
         var shown = activeOrNewest(versions);
@@ -146,7 +136,7 @@ public final class RuleManagement {
     return answer(() -> {
       var store = VersionStore.current();
       boolean versionGiven = version != null && version.intValue() > 0;
-      if (!versionGiven && (!store.exists(model) || !RuleEngine.client().editable())) {
+      if (!versionGiven && !store.exists(model)) {
         var file = projectFile(model).orElseThrow(() -> RuleEngineApiException.notFound(
             RuleEngineApiException.MODEL_NOT_FOUND, Errors.NO_MODEL.formatted(model)));
         return RuleManagementAnswers.content(model, null, ProjectDmnFiles.load(file).content(), file.project());
@@ -193,7 +183,6 @@ public final class RuleManagement {
 
   public static RuleManagementAnswer activate(String model, Integer version, String author) {
     return answer(() -> {
-      RuleEngine.client().requireEditable();
       var store = VersionStore.current();
       int number = required(model, version);
       refuseToGoLive(store, store.version(model, number));
@@ -203,14 +192,12 @@ public final class RuleManagement {
 
   public static RuleManagementAnswer retire(String model, Integer version) {
     return answer(() -> {
-      RuleEngine.client().requireEditable();
       return RuleManagementAnswers.version(VersionStore.current().retire(model, required(model, version)));
     });
   }
 
   public static RuleManagementAnswer rollback(String model, String author) {
     return answer(() -> {
-      RuleEngine.client().requireEditable();
       var store = VersionStore.current();
       active(store.versions(model))
           .map(ModelVersion::previousVersion)

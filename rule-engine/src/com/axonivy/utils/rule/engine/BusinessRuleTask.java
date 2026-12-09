@@ -58,9 +58,6 @@ public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, Progr
         return;
       }
       var client = RuleEngine.client(RuleEngineConfig.fromVariables());
-      if (!client.editable()) {
-        return;
-      }
       ModelDeployer.deployAll(project, client, VersionStore.current());
     } catch (RuntimeException ex) {
       Ivy.log().debug(Logs.REGISTERED_LATER.formatted(ex.getMessage()));

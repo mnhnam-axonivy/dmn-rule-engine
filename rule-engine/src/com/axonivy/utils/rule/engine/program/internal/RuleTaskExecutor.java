@@ -11,10 +11,8 @@ import com.axonivy.utils.rule.engine.RuleEngine;
 import com.axonivy.utils.rule.engine.RuleEngineConfig;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
-import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.LoadedDmn;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
-import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.evaluation.Evaluator;
 import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateRequest;
@@ -28,21 +26,14 @@ import ch.ivyteam.ivy.bpm.error.BpmError;
 import ch.ivyteam.ivy.environment.Ivy;
 import ch.ivyteam.ivy.process.program.exec.ProgramContext;
 
-/**
- * Runs a Business Rule Task. A JIT executor evaluates the active stored version; a decision service evaluates the model
- * it holds, which the project's .dmn file describes.
- */
+/** Runs a Business Rule Task: the DMN engine evaluates the active stored version. */
 public class RuleTaskExecutor {
 
   /** Case custom field with the version that made the decision. */
   public static final String VERSION_FIELD_PREFIX = "ruleVersion_";
-  /** Its value with a decision service, which has no versions. */
-  public static final String DEPLOYED = "deployed";
 
   private interface Errors {
     String UNREADABLE = "Version %d of model '%s' cannot be read as DMN.";
-    String NO_FILE = "The project has no .dmn file of model '%s', which describes the model of the DMN engine.";
-    String UNREADABLE_FILE = "The .dmn file of model '%s' cannot be read as DMN: %s";
     String UNSUPPORTED = "%s The Business Rule Task '%s' cannot evaluate it.";
   }
 
@@ -80,14 +71,6 @@ public class RuleTaskExecutor {
 
   private void evaluate(RuleSelection selection, ProcessData data) {
     RuleEngineClient client = RuleEngine.client(RuleEngineConfig.fromVariables());
-    if (client.editable()) {
-      evaluateVersion(client, selection, data);
-    } else {
-      evaluateDeployed(client, selection, data);
-    }
-  }
-
-  private void evaluateVersion(RuleEngineClient client, RuleSelection selection, ProcessData data) {
     VersionStore store = VersionStore.current();
     registerProjectFile(client, store, selection.model());
     ModelVersion active = store.active(selection.model());
@@ -95,20 +78,6 @@ public class RuleTaskExecutor {
     EvaluateResponse response = map(selection, data, info, selection.inputNames(active, info),
         input -> Evaluator.evaluate(client, store, active, request(selection, input)));
     rememberVersion(selection.model(), String.valueOf(response.version()));
-  }
-
-  private void evaluateDeployed(RuleEngineClient client, RuleSelection selection, ProcessData data) {
-    LoadedDmn file = ProjectDmnFiles.find(Project.current(), selection.model()).map(ProjectDmnFiles::load)
-        .orElseThrow(() -> RuleEngineApiException.notFound(RuleEngineApiException.MODEL_NOT_FOUND,
-            Errors.NO_FILE.formatted(selection.model())));
-    DmnModelInfo info = file.info();
-    if (info == null) {
-      throw new IllegalArgumentException(Errors.UNREADABLE_FILE.formatted(selection.model(), file.parseError()));
-    }
-    String name = info.name().isBlank() ? selection.model() : info.name();
-    map(selection, data, info, selection.inputNames(info),
-        input -> Evaluator.evaluateDeployed(client, selection.model(), name, request(selection, input)));
-    rememberVersion(selection.model(), DEPLOYED);
   }
 
   private EvaluateResponse map(RuleSelection selection, ProcessData data, DmnModelInfo info, List<String> inputs,

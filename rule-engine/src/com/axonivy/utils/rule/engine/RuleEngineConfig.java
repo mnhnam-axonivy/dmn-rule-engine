@@ -4,13 +4,10 @@ import java.time.Duration;
 
 import com.axonivy.utils.rule.engine.utils.IvyVar;
 
-/** @param url the external engine, ignored if the application has rule-engine-jit; null if not set */
-public record RuleEngineConfig(
-    Duration timeout,
-    String url) {
+/** @param timeout how long the DMN engine may take for a call */
+public record RuleEngineConfig(Duration timeout) {
 
   public interface Var {
-    String URL = "RuleEngine.Url";
     String TIMEOUT_SECONDS = "RuleEngine.TimeoutSeconds";
   }
 
@@ -18,8 +15,7 @@ public record RuleEngineConfig(
 
   public static RuleEngineConfig fromVariables() {
     double timeoutSeconds = IvyVar.decimal(Var.TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS);
-    return new RuleEngineConfig(seconds(timeoutSeconds <= 0 ? DEFAULT_TIMEOUT_SECONDS : timeoutSeconds),
-        IvyVar.text(Var.URL));
+    return new RuleEngineConfig(seconds(timeoutSeconds <= 0 ? DEFAULT_TIMEOUT_SECONDS : timeoutSeconds));
   }
 
   public static Duration seconds(Number seconds) {

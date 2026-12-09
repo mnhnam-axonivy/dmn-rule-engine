@@ -27,8 +27,8 @@ import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 
 /**
- * The KIE JIT executor in this JVM, handed to rule-engine by the callable sub process ruleEngineJit(). Unlike the JIT
- * runner, it keeps the compiled files, by content.
+ * The JIT executor of Apache KIE in this JVM: the DMN engine of the connector. Unlike the JIT runner, it keeps the
+ * compiled files, by content.
  */
 public final class JitDmnEngine implements DmnEngine {
 
