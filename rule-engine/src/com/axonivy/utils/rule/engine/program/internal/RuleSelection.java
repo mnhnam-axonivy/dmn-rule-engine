@@ -15,7 +15,7 @@ record RuleSelection(String model, String decision) {
   private interface Errors {
     String NOTHING_SELECTED = "No decision selected. Choose a decision of a .dmn file in the Business Rule Task '%s'.";
     String NEW_DMN_GONE = "The Business Rule Task '%s' asks for 'New DMN...', which is no longer offered. Create the "
-        + ".dmn file with New DMN Rule in its DMN Rules view and select its decision.";
+        + ".dmn file with Axon Ivy > New > DMN Rule in the menu of the project and select its decision.";
     String NO_DECISION = "%s has no decision '%s'. Its decisions are: %s";
     String VERSION = "Version %d of model '%s'";
     String FILE = "The file of model '%s'";

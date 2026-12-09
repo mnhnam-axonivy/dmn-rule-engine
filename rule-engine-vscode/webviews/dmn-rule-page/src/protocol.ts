@@ -4,10 +4,9 @@ import type { NotificationType, RequestType } from 'vscode-messenger-common';
 
 /** A field with its type without packages; used when it can be a column of the decision table. */
 export type PageField = { name: string; type: string; used: boolean };
-/** An object of the process data of the task, e.g. in.invoice, with its data class and the fields of it. */
-export type PageObject = { path: string; dataClass: string; namespace: string; fields: PageField[] };
-export type PageData = { model: string; objects: PageObject[] };
-/** The input and the output object by their paths, e.g. in.invoice. */
+export type PageDataClass = { fullQualifiedName: string; name: string; namespace: string; fields: PageField[] };
+export type PageData = { model: string; dataClasses: PageDataClass[] };
+/** The input and the output data class by their full qualified names. */
 export type Selection = { input: string; output: string };
 export type ApplyResult = { error?: string };
 

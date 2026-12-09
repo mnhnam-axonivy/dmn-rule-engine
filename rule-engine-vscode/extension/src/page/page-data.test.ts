@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { DataClass } from '../data-classes/data-class';
-import { pageObjects, ruleDmn, simpleTypeName } from './page-data';
+import { pageDataClasses, ruleDmn, simpleTypeName } from './page-data';
 
 const dataClass = (namespace: string, name: string, fields: [string, string][]): DataClass => ({
   fullQualifiedName: `${namespace}.${name}`,
@@ -32,25 +32,17 @@ test('simpleTypeName: types without their packages', () => {
   expect(simpleTypeName('BigDecimal')).toBe('BigDecimal');
 });
 
-test('pageObjects: the objects with their data classes, a field is used when it can be a column', () => {
-  const objects = [
-    { path: 'in.invoice', dataClass: 'com.acme.Invoice' },
-    { path: 'in.invoice.attachment', dataClass: 'com.acme.Attachment' },
-    { path: 'in.other', dataClass: 'com.acme.Unknown' }
-  ];
-  const page = pageObjects(objects, dataClasses);
-  expect(page.map(({ path, dataClass, namespace }) => [path, dataClass, namespace])).toEqual([
-    ['in.invoice', 'Invoice', 'com.acme'],
-    ['in.invoice.attachment', 'Attachment', 'com.acme']
-  ]);
-  expect(page.find(({ path }) => path === 'in.invoice')?.fields).toEqual([
+test('pageDataClasses: sorted by name, a field is used when it can be a column', () => {
+  const page = pageDataClasses(dataClasses);
+  expect(page.map(({ name }) => name)).toEqual(['Attachment', 'Customer', 'Discount', 'Invoice', 'Line']);
+  expect(page.find(({ name }) => name === 'Invoice')?.fields).toEqual([
     { name: 'customerTier', type: 'String', used: true },
     { name: 'customer', type: 'Customer', used: true },
     { name: 'lines', type: 'List<Line>', used: true },
     { name: 'attachment', type: 'Attachment', used: false },
     { name: 'extras', type: 'Map<String,String>', used: false }
   ]);
-  expect(page.find(({ path }) => path === 'in.invoice.attachment')?.fields.every(field => !field.used)).toBe(true);
+  expect(page.find(({ name }) => name === 'Attachment')?.fields.every(field => !field.used)).toBe(true);
 });
 
 test('ruleDmn: the DMN file of the rule, or the data class without a field to be a column', () => {
