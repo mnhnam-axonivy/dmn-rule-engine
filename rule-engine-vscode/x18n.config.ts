@@ -7,6 +7,7 @@ export default defineConfig({
     { pattern: 'extension/l10n/bundle.l10n.{ext}' },
     { pattern: 'extension/package.nls.{locale}.{ext}' },
     { pattern: 'extension/package.nls.{ext}' },
-    { pattern: 'webviews/dmn-rule-page/src/translation/dmn-rule-page/{locale}.json' }
+    { pattern: 'webviews/dmn-rule-page/src/translation/dmn-rule-page/{locale}.json' },
+    { pattern: 'webviews/rule-mapping/src/translation/rule-mapping/{locale}.json' }
   ]
 });

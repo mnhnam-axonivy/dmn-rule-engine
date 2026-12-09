@@ -1,0 +1,18 @@
+{
+  "decision": "Decision",
+  "inputColumn": "Input",
+  "inputObject": "Inputs from",
+  "inputs": "Inputs",
+  "location": "{{- process}} · {{- pid}}",
+  "mock": "Mock",
+  "mockInfo": "A preview of this view: the rows are examples, not the inputs and results of the decision, and nothing is saved yet.",
+  "noDesigner": "The Axon Ivy Designer does not share the selected element: this view needs a newer Designer.",
+  "noRuleTask": "Select a Business Rule Task in a process to see how its inputs and results map to the process data.",
+  "notSet": "not set",
+  "outputObject": "Results to",
+  "processData": "Process data",
+  "resultColumn": "Result",
+  "results": "Results",
+  "ruleTask": "Business Rule Task",
+  "type": "Type"
+}
