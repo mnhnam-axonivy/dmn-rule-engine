@@ -1,7 +1,5 @@
 # yaml-language-server: $schema=https://json-schema.axonivy.com/14.0/config/variables.json
 Variables:
   RuleEngine:
-    # Not used: the rules are evaluated by the JIT executor of Apache KIE inside the Ivy Engine.
-    Url: ""
     # Seconds a decision may take before the BPMN error rule:engine:timeout.
     TimeoutSeconds: "10"

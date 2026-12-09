@@ -15,7 +15,6 @@ import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 public final class Evaluator {
 
   /** The version reported for a decision service, which has no versions. */
-  public static final int DEPLOYED = 0;
 
   private interface Errors {
     String DECISION_NOT_FOUND = "%s has no decision '%s'. Its decisions are: %s";
@@ -25,7 +24,6 @@ public final class Evaluator {
 
   private interface Subjects {
     String VERSION = "version %d of model '%s'";
-    String DEPLOYED = "model '%s' of %s";
   }
 
   private record Evaluated(String model, int version, String subject) {}
@@ -38,14 +36,6 @@ public final class Evaluator {
     var evaluated = new Evaluated(version.model(), version.version(),
         Subjects.VERSION.formatted(version.version(), version.model()));
     return response(evaluated, request, result);
-  }
-
-  /** @param name the definitions name, by which the decision service knows the model */
-  public static EvaluateResponse evaluateDeployed(RuleEngineClient client, String model, String name,
-      EvaluateRequest request) {
-    var result = client.evaluateModel(name, request.input());
-    return response(new Evaluated(model, DEPLOYED, Subjects.DEPLOYED.formatted(name, client.description())), request,
-        result);
   }
 
   private static EvaluateResponse response(Evaluated evaluated, EvaluateRequest request, DmnResult result) {

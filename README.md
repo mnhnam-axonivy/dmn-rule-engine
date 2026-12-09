@@ -26,7 +26,6 @@ User documentation: [rule-engine-product/README.md](rule-engine-product/README.m
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and with the real one. |
 | [rule-engine-product](rule-engine-product) | Market product: README, product.json. |
 | [rule-engine-vscode](rule-engine-vscode) | The VS Code extension beside the Axon Ivy Designer: **New DMN Rule** writes a decision table from data classes of the project. A pnpm workspace, not a Maven module, see its [README](rule-engine-vscode/README.md). |
-| [docker-examples](docker-examples) | External DMN engines in Docker, which the connector no longer uses. Not Maven modules, see its [README](docker-examples/README.md). |
 
 ## Run it
 
@@ -56,7 +55,6 @@ Designer serves it too. To upgrade, put the file of the new release (`npm pack
 | Command | What runs |
 | --- | --- |
 | `mvn verify` | The tests of the connector (versions and their life cycle in the file area, Business Rule Task, evaluation of a version, Portal bridge, bundled editor) with a mocked DMN engine, and `RuleEngineJitTest`: the demo invoice and the test processes with the real DMN engine, including a rule changed and an input added as in the Portal, and the files New DMN Rule writes. |
-| `RULE_ENGINE_CONTAINERS=true mvn verify` | Also `RuleEngineContainerTest`, against the DMN engines of `docker-examples`, started before: the JIT executor and the DMN engine are found and evaluate the demo model, and the demo runs with the DMN engine. `RULE_ENGINE_JIT_URL` and `RULE_ENGINE_DMN_URL` change their URLs. |
 | `pnpm run check` in `rule-engine-vscode` | The VS Code extension, with Node.js 24 and pnpm: type check, lint, format check, tests and the check of the texts. `pnpm run package` builds its `.vsix`. |
 
 `RuleEngineJitTest` and `TestBusinessRuleTask` read the files of the generator of the extension from
@@ -65,9 +63,7 @@ the data classes `TestData` and `Recommendation` of `rule-engine-test`. After a 
 data classes, run its tests, then `mvn verify`.
 
 CI: `.github/workflows/ci.yml` builds the Ivy projects with the shared build of the Axon Ivy Market,
-`.github/workflows/vscode.yml` checks and packages the extension when `rule-engine-vscode` changes, and
-`.github/workflows/docker-examples.yml` builds and starts the DMN engines of `docker-examples` and checks them with
-`docker-examples/smoke-test.sh` when they or the models of the demo change.
+and `.github/workflows/vscode.yml` checks and packages the extension when `rule-engine-vscode` changes.
 
 A Maven build rewrites the `target` folders of the projects that a running Designer uses: stop the engine of the
 Designer first, or it redeploys the application.
@@ -80,8 +76,9 @@ Everything is under `com.axonivy.utils.rule.engine`.
 | Package | Content |
 | --- | --- |
 | (root) | `BusinessRuleTask`, the program element; `RuleEngine`, the Java API; `RuleEngineConfig` |
-| `engine` | The DMN engines: `EngineKind`, `RuleEngineClient`, `DmnEngine` (a JIT executor), `DecisionService`, their result, findings and exceptions; in `internal` how they are found and called |
-| `evaluation` | `Evaluator`: evaluates a stored version, or the model of a decision service |
+| `engine` | The DMN engine: `RuleEngineClient`, `DmnEngine` (a JIT executor), its result, findings and exceptions; in `internal` the client of the engine inside the Ivy Engine |
+| `jit` | `JitDmnEngine`: the JIT executor of Apache KIE |
+| `evaluation` | `Evaluator`: evaluates a stored version |
 | `version` | `VersionStore` and `ModelDeployer`: the versions in the file area and their life cycle |
 | `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
 | `mapping` | Process data and DMN values: types, conversion, fields found by name |
@@ -92,25 +89,18 @@ Everything is under `com.axonivy.utils.rule.engine`.
 ## The DMN engine
 
 `RuleEngine.client()` gives the client of the JIT executor of Apache KIE inside the Ivy Engine
-(`engine.internal.Engines`, kind `INTERNAL_JIT`): the rules are edited, stored as versions and activated at runtime.
-`RuleEngine.Url` is not used. The clients of the external engines are still in the code, unused (`Engines.external`).
+(`engine.internal.Engines`): the rules are edited, stored as versions and activated at runtime. It is the only DMN
+engine: external engines are not supported.
 
 - `Engines` creates the client with `JitDmnEngine.instance()` of the package `jit`, which implements
   `engine.DmnEngine`.
-- An external engine, only through `Engines.external`, is called with JAX-RS on the REST client `ruleEngine` (rest-clients.yaml of `rule-engine`):
-  `RuntimeUrlFeature` sends each call to `RuleEngine.Url`. What it is, the connector asks once a minute with a tiny
-  DMN file at `/jitdmn/validate`. Unreachable is the BPMN error `rule:engine:unreachable`.
-- `engine.RuleEngineClient`: `validate(dmn)` and `evaluate(dmn, input)` of a JIT executor, `evaluateModel(name,
-  input)` of a decision service. A call that takes longer than `RuleEngine.TimeoutSeconds` fails with a timeout; a
-  model the engine cannot read is `INVALID_MODEL`. The calls of a JIT executor on a decision service, and every change
-  of the versions, fail with `NOT_EDITABLE`.
+- `engine.RuleEngineClient`: `validate(dmn)` and `evaluate(dmn, input)`. A call that takes longer than
+  `RuleEngine.TimeoutSeconds` fails with a timeout; a model the engine cannot read is `INVALID_MODEL`.
 - `JitDmnEngine` does what the Kogito JIT executor does for `/jitdmn/dmnresult` and
   `/jitdmn/validate`, and keeps the compiled files by their content (64), so a version is compiled once. The jar of the
   executor, `jitexecutor-dmn`, is not used: its `META-INF/beans.xml` holds no XML element, and the CDI scan of the Ivy
-  web server fails on it. `engine.DmnResult` is what the connector reads from every engine: every decision with its
-  result, status and findings, the JSON both containers answer (`engine.internal.KieJson`).
-- With a decision service, the Business Rule Task reads the inputs and results from the `.dmn` file of the project
-  and calls the model by the name the file declares; the case remembers `deployed` instead of a version.
+  web server fails on it. `engine.DmnResult` is what the connector reads from the engine: every decision with its
+  result, status and findings.
 - `evaluation.Evaluator` evaluates a stored version: it hands the DMN file of the version to the engine, keeps the
   decision that was asked for and answers `EvaluateResponse`, or `DECISION_NOT_FOUND` and `EVALUATION_FAILED`.
 - Tests replace the DMN engine by `MockDmnEngine` of the test project (`RuleEngine.engine(...)`), which answers in
@@ -121,7 +111,7 @@ Everything is under `com.axonivy.utils.rule.engine`.
 
 The versions of the models are files of the Ivy application, in its file area, where IvyScript `File` writes too:
 `[Data.Directory]/<security system>/apps/<application>/files/application/rule-engine/` of the engine, e.g. under
-`/ivy/data` in the Docker image of the engine. `VersionStore` keeps them, one folder per model:
+`/ivy/data` in the Docker image of the Axon Ivy Engine. `VersionStore` keeps them, one folder per model:
 
 ```
 rule-engine/discount/versions.json   status, source, author, dates and previous version of each version
