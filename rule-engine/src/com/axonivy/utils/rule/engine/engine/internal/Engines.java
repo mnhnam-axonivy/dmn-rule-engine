@@ -1,7 +1,6 @@
 package com.axonivy.utils.rule.engine.engine.internal;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.axonivy.utils.rule.engine.RuleEngineConfig;
@@ -9,18 +8,19 @@ import com.axonivy.utils.rule.engine.engine.DmnEngine;
 import com.axonivy.utils.rule.engine.engine.EngineKind;
 import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException;
+import com.axonivy.utils.rule.engine.jit.JitDmnEngine;
 
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * rule-engine-jit if the application has it, else the engine at RuleEngine.Url. Its kind is probed and cached for a
- * minute, since another engine may come up at the same URL.
+ * The JIT executor of Apache KIE inside the Ivy Engine. The engine at RuleEngine.Url only on request, see
+ * {@link #external(RuleEngineConfig)}: its kind is probed and cached for a minute, since another engine may come up at
+ * the same URL.
  */
 public final class Engines {
 
   private interface Errors {
-    String NO_ENGINE = "The application has no DMN engine: deploy the project " + JitProject.NAME + " with it, or set "
-        + "the variable " + RuleEngineConfig.Var.URL + " to the URL of an external DMN engine.";
+    String NO_ENGINE = "The variable " + RuleEngineConfig.Var.URL + " names no external DMN engine.";
   }
 
   private interface Logs {
@@ -40,17 +40,14 @@ public final class Engines {
   private Engines() {}
 
   public static RuleEngineClient client(RuleEngineConfig config) {
-    Optional<DmnEngine> internal = JitProject.engine();
-    if (internal.isPresent()) {
-      var client = RuleEngineClient.builder().engine(internal.get()).kind(EngineKind.INTERNAL_JIT)
-          .timeout(config.timeout()).build();
-      log(client, config.url() == null ? "" : Logs.URL_NOT_USED);
-      return client;
-    }
-    return external(config);
+    DmnEngine internal = JitDmnEngine.instance();
+    var client = RuleEngineClient.builder().engine(internal).kind(EngineKind.INTERNAL_JIT).timeout(config.timeout())
+        .build();
+    log(client, config.url() == null ? "" : Logs.URL_NOT_USED);
+    return client;
   }
 
-  /** Ignores rule-engine-jit. */
+  /** The engine at RuleEngine.Url instead of the internal one. */
   public static RuleEngineClient external(RuleEngineConfig config) {
     String url = config.url();
     if (url == null || url.isBlank()) {
@@ -68,7 +65,6 @@ public final class Engines {
 
   public static void forget() {
     KINDS.clear();
-    JitProject.forget();
     logged = null;
   }
 

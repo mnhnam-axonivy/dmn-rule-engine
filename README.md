@@ -1,48 +1,41 @@
 # Axon Ivy Rules Engine
 
 Replacement of the built-in Drools engine of Axon Ivy: DMN rules are evaluated by a DMN engine of Apache KIE and are
-used in processes through the program element **Business Rule Task**. The engine is the JIT executor inside the Ivy
-Engine, or an external one at a URL: the JIT executor in a container, or a decision service built from the `.dmn`
-files. A VS Code extension beside the Axon Ivy Designer creates the rules from the data classes of a project.
+used in processes through the program element **Business Rule Task**. The engine is the JIT executor of Apache KIE
+inside the Ivy Engine, part of the connector. A VS Code extension beside the Axon Ivy Designer creates the rules from the data classes of a project.
 
 User documentation: [rule-engine-product/README.md](rule-engine-product/README.md).
 
 ```
- Axon Ivy Engine                                                    Docker (docker-examples)
+ Axon Ivy Engine
  ┌─────────────────────────────────────────────────────────┐
- │ Ivy project              rule-engine connector          │  REST  ┌───────────────────────────┐
- │   dmn/*.dmn                versions: files of the app   │ ─────► │ JIT executor              │
- │   process with             client, mapping              │        │ /jitdmn/dmnresult         │
- │   Business Rule Task ───►    │                          │        └───────────────────────────┘
- │                              ├─ rule-engine-jit in the  │  REST  ┌───────────────────────────┐
- │                              │  app: JIT executor here  │ ─────► │ DMN engine: decision      │
- │                              └─ else RuleEngine.Url ────┼──────► │ service of the .dmn files │
- │                                                         │        │ /{model}/dmnresult        │
- └─────────────────────────────────────────────────────────┘        └───────────────────────────┘
+ │ Ivy project              rule-engine connector          │
+ │   dmn/*.dmn                versions: files of the app   │
+ │   process with             mapping                      │
+ │   Business Rule Task ───►  JIT executor of Apache KIE   │
+ └─────────────────────────────────────────────────────────┘
 ```
 
 ## Modules
 
 | Module | Content |
 | --- | --- |
-| [rule-engine](rule-engine) | Ivy connector: program element `BusinessRuleTask`, the versions of the models in the file area of the application (`VersionStore`), clients of the DMN engines, mapping, Java API `RuleEngine`. No jar of Apache KIE. |
-| [rule-engine-jit](rule-engine-jit) | The DMN engine of the Kogito JIT executor inside the Ivy Engine, with the jars of Apache KIE (27 MB). Without it in the application, the connector uses the external engine at `RuleEngine.Url`. |
+| [rule-engine](rule-engine) | Ivy connector: program element `BusinessRuleTask`, the versions of the models in the file area of the application (`VersionStore`), the DMN engine of the Kogito JIT executor with the jars of Apache KIE (27 MB), mapping, Java API `RuleEngine`. |
 | [rule-engine-editor](rule-engine-editor) | The DMN editor dialog `RuleEditor` with the Apache KIE DMN editor (11 MB), for the Portal and any process. A project of its own beside the connector, which it requires: deploy it where rules are changed in the browser. |
 | [rule-engine-demo](rule-engine-demo) | The demo: an invoice whose discounts are decided by `dmn/invoice-discount.dmn`, a model as New DMN Rule creates it: the whole invoice in, its lines included, and one result out. A page to change the invoice and see the rule that decided. |
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and with the real one. |
 | [rule-engine-product](rule-engine-product) | Market product: README, product.json. |
 | [rule-engine-vscode](rule-engine-vscode) | The VS Code extension beside the Axon Ivy Designer: **New DMN Rule** writes a decision table from data classes of the project. A pnpm workspace, not a Maven module, see its [README](rule-engine-vscode/README.md). |
-| [docker-examples](docker-examples) | The external DMN engines in Docker: the JIT executor of Apache KIE, and a decision service built from the `.dmn` files of a project. Not Maven modules, see its [README](docker-examples/README.md). |
+| [docker-examples](docker-examples) | External DMN engines in Docker, which the connector no longer uses. Not Maven modules, see its [README](docker-examples/README.md). |
 
 ## Run it
 
-The connector finds its DMN engine when it is used, see [The DMN engines](#the-dmn-engines). The demo requires
-`rule-engine-jit`, so it runs inside the Ivy Engine: `rule-engine-jit` depends on the DMN engine of the Kogito JIT
-executor, Apache KIE 10.2.0 (`kie-dmn-core`, `kie-dmn-validation`), the same release as the DMN editor. Its Maven
-build puts the jars into `target/lib/mvn-deps` and the `.iar` of the project.
+The connector runs its DMN engine inside the Ivy Engine, see [The DMN engine](#the-dmn-engine): `rule-engine`
+depends on the DMN engine of the Kogito JIT executor, Apache KIE 10.2.0 (`kie-dmn-core`, `kie-dmn-validation`), the
+same release as the DMN editor. Its Maven build puts the jars into `target/lib/mvn-deps` and the `.iar` of the project.
 
-Build `rule-engine-jit` once, `mvn package -pl rule-engine,rule-engine-jit`, so the Designer finds the jars. Then
-import `rule-engine`, `rule-engine-jit`, `rule-engine-demo` and `rule-engine-editor` into the Designer and start
+Build `rule-engine` once, `mvn package -pl rule-engine`, so the Designer finds the jars. Then import `rule-engine`,
+`rule-engine-demo` and `rule-engine-editor` into the Designer and start
 `InvoicePricingDemo/start.ivp`: an invoice
 with six lines and its discounts, decided by the rules. Change the customer tier, a quantity or a category and click
 **Apply rules**. Change the rules in the Portal or in the editor dialog of `rule-engine-editor`, or change the `.dmn`
@@ -96,27 +89,22 @@ Everything is under `com.axonivy.utils.rule.engine`.
 | `program/internal` | The Business Rule Task: its mask, its configuration (`Conf`), input and result mapping |
 | `utils` | `JsonUtils`, `IvyVar` |
 
-## The DMN engines
+## The DMN engine
 
-`RuleEngine.client()` finds the engine of the application (`engine.internal.Engines`):
+`RuleEngine.client()` gives the client of the JIT executor of Apache KIE inside the Ivy Engine
+(`engine.internal.Engines`, kind `INTERNAL_JIT`): the rules are edited, stored as versions and activated at runtime.
+`RuleEngine.Url` is not used. The clients of the external engines are still in the code, unused (`Engines.external`).
 
-| Engine | When | Rules at runtime |
-| --- | --- | --- |
-| The JIT executor inside the Ivy Engine (`INTERNAL_JIT`) | The application has the project `rule-engine-jit`; `RuleEngine.Url` is not used. | Edited, stored as versions, activated |
-| The JIT executor at `RuleEngine.Url` (`EXTERNAL_JIT`) | Else, and the engine answers `POST /jitdmn/validate`. | Edited, stored as versions, activated |
-| A decision service at `RuleEngine.Url` (`EXTERNAL_RUNTIME`) | Else, and the engine has no `/jitdmn` (404). | Not changed: it holds its models |
-
-- `rule-engine` cannot see the classes of `rule-engine-jit`, which requires it. `engine.internal.JitProject` finds the
-  project in the application by its name and asks its callable sub process `RuleEngineJit/ruleEngineJit()` for its
-  engine, `JitDmnEngine.instance()`, which implements `engine.DmnEngine`; it keeps it until the project changes.
-- An external engine is called with JAX-RS on the REST client `ruleEngine` (rest-clients.yaml of `rule-engine`):
+- `Engines` creates the client with `JitDmnEngine.instance()` of the package `jit`, which implements
+  `engine.DmnEngine`.
+- An external engine, only through `Engines.external`, is called with JAX-RS on the REST client `ruleEngine` (rest-clients.yaml of `rule-engine`):
   `RuntimeUrlFeature` sends each call to `RuleEngine.Url`. What it is, the connector asks once a minute with a tiny
   DMN file at `/jitdmn/validate`. Unreachable is the BPMN error `rule:engine:unreachable`.
 - `engine.RuleEngineClient`: `validate(dmn)` and `evaluate(dmn, input)` of a JIT executor, `evaluateModel(name,
   input)` of a decision service. A call that takes longer than `RuleEngine.TimeoutSeconds` fails with a timeout; a
   model the engine cannot read is `INVALID_MODEL`. The calls of a JIT executor on a decision service, and every change
   of the versions, fail with `NOT_EDITABLE`.
-- `JitDmnEngine` of `rule-engine-jit` does what the Kogito JIT executor does for `/jitdmn/dmnresult` and
+- `JitDmnEngine` does what the Kogito JIT executor does for `/jitdmn/dmnresult` and
   `/jitdmn/validate`, and keeps the compiled files by their content (64), so a version is compiled once. The jar of the
   executor, `jitexecutor-dmn`, is not used: its `META-INF/beans.xml` holds no XML element, and the CDI scan of the Ivy
   web server fails on it. `engine.DmnResult` is what the connector reads from every engine: every decision with its
@@ -213,13 +201,12 @@ The Portal side is not in this repository: it was built on the Axon Ivy Portal 1
 
 ## Decisions taken in this implementation
 
-- **One Ivy connector, the DMN engines of Apache KIE.** `rule-engine` holds what runs on the engine: the versions,
-  the clients and the mapping; the editor dialog is in `rule-engine-editor`, the JIT executor with the jars of Apache
-  KIE in `rule-engine-jit`, so an application with an external engine does not carry them.
-- **The engine is found, not configured**: `rule-engine-jit` in the application means the engine inside the Ivy
-  Engine, else the engine at `RuleEngine.Url` tells what it is. Only a JIT executor gets the file of each version, so
-  only a JIT executor lets the rules change at runtime; the `.dmn` files of the projects are always stored as versions
-  then (there is no `AutoDeploy` any more).
+- **One Ivy connector with the DMN engine of Apache KIE.** `rule-engine` holds what runs on the engine: the
+  versions, the mapping and the JIT executor with the jars of Apache KIE; the editor dialog is in
+  `rule-engine-editor`.
+- **Only the JIT executor inside the Ivy Engine.** It gets the file of each version, so the rules change at runtime;
+  the `.dmn` files of the projects are always stored as versions (there is no `AutoDeploy` any more). External engines
+  at `RuleEngine.Url` are not supported.
 - **Every evaluation carries the DMN file.** The DMN engine keeps nothing, so a restart or several engines change
   nothing. The price is the compilation of the model with each evaluation, see
   [Performance baseline](#performance-baseline-marp-4893).
