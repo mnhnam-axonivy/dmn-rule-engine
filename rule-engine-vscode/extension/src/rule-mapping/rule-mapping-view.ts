@@ -12,7 +12,7 @@ import {
 import type { Messenger } from 'vscode-messenger';
 import type { WebviewIdMessageParticipant } from 'vscode-messenger-common';
 import { createWebViewContent, webviewRoot } from '../page/webview-helper';
-import type { ProcessElement } from './designer';
+import type { ProcessElement } from '../designer';
 import { ReadyNotification, StateNotification, type ViewState } from './rule-mapping-protocol';
 import { findRuleTask } from './rule-task';
 

@@ -7,11 +7,11 @@ A VS Code extension for DMN rules in Axon Ivy projects, next to the Axon Ivy Des
 | `extension`              | The extension: New DMN Rule, the data classes of a project, the DMN file                                                                                                                                 |
 | `webviews/dmn-rule-page` | The page to choose the data classes, a React webview built into `extension/dist/webviews/dmn-rule-page`. The extension finds the files of its `index.html` by the `build.manifest.json` that vite writes |
 
-The extension reads the data classes and tells the page which fields become columns, so the page needs no engine.
+The extension gets the data classes from the Designer and tells the page which fields become columns, so the page needs no connection of its own.
 
 ## The data classes
 
-`extension/src/data-classes` reads the data classes from the files, without the engine: the `.d.json` files under `dataclass` and `dialog` of the project and of the workspace projects it requires, found by the dependencies of their `pom.xml`. A project that is only a packed `.iar` is not read. A field without a type is a String, and a `java.lang` or `java.math` type is named without its package, as the engine names it.
+`extension/src/data-classes` gets the data classes from the Axon Ivy Designer: `dataClasses(projectDirectory)` of its API asks the engine, the way the process editor does, for the data classes of the project and of the projects it requires, as the engine compiled them. Their field types are named as in the data class editor, e.g. `BigDecimal`, `Date` or `List<com.acme.Line>`. The engine gives the fields in alphabetical order, so the columns come in that order. While the engine does not run or does not know the project, the page shows the error.
 
 ## The DMN file
 

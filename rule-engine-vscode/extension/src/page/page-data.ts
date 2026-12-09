@@ -1,4 +1,4 @@
-import type { DataClass } from '../data-classes/data-class-file';
+import type { DataClass } from '../data-classes/data-class';
 import { dmnObjects, type JavaField } from '../data-classes/java-objects';
 import { generateDmn } from '../dmn/dmn-generator';
 import type { PageDataClass } from './page-protocol';

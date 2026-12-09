@@ -1,11 +1,11 @@
 import { XMLValidator } from 'fast-xml-parser';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { expect, test } from 'vitest';
-import { projectDataClasses } from '../data-classes/project-data-classes';
+import { toDataClasses } from '../data-classes/data-class';
 import { ruleDmn } from '../page/page-data';
 import { type DmnField, type DmnObject, type DmnRule, generateDmn, generateTemplate } from './dmn-generator';
 import { decisionName } from './dmn-names';
+// the data classes of rule-engine-test as the engine answers the Designer
+import engineDataClasses from './fixtures/rule-engine-test-data-classes.json';
 
 const object = (fullQualifiedName: string, fields: DmnField[]): DmnObject => ({
   dataClass: fullQualifiedName.slice(fullQualifiedName.lastIndexOf('.') + 1),
@@ -121,11 +121,7 @@ test('the template reads a text and gives a text', () => {
 
 test('the files that RuleEngineJitTest of rule-engine-test runs in the DMN engine', async () => {
   // New DMN Rule on the data classes of rule-engine-test, as the page writes it: every type the connector maps
-  const repository = fileURLToPath(new URL('../../../../', import.meta.url));
-  const ivyProjects = ['rule-engine', 'rule-engine-demo', 'rule-engine-editor', 'rule-engine-test'].map(project =>
-    path.join(repository, project)
-  );
-  const dataClasses = await projectDataClasses(path.join(repository, 'rule-engine-test'), ivyProjects);
+  const dataClasses = toDataClasses(engineDataClasses);
   const generated = ruleDmn(
     'generated-rule',
     'com.axonivy.utils.rule.engine.test.TestData',

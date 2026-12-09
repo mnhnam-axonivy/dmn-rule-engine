@@ -1,85 +1,69 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
-import { tmpdir } from 'os';
-import path from 'path';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { designerApi, type EngineDataClass } from '../designer';
+import engineDataClasses from '../dmn/fixtures/rule-engine-test-data-classes.json';
+import { toDataClasses } from './data-class';
 import { dmnObjects } from './java-objects';
-import { projectDataClasses, requiredProjects } from './project-data-classes';
+import { projectDataClasses } from './project-data-classes';
 
-let workspace = '';
-const project = (name: string) => path.join(workspace, name);
+vi.mock('vscode', () => ({ l10n: { t: (message: string) => message } }));
+vi.mock('../designer', () => ({ designerApi: vi.fn() }));
 
-const write = async (file: string, content: string) => {
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, content);
+const invoice: EngineDataClass = {
+  name: 'Invoice',
+  fullQualifiedName: 'com.acme.Invoice',
+  packageName: 'com.acme',
+  path: 'dataclass/com/acme/Invoice.d.json',
+  fields: [
+    { name: 'orderAmount', type: 'BigDecimal', simpleType: 'BigDecimal', description: 'with taxes' },
+    { name: 'lines', type: 'List<com.acme.Line>', simpleType: 'List<Line>', description: '' }
+  ]
 };
 
-const pom = (artifactId: string, dependencies: string[] = []) =>
-  `<project><groupId>com.acme</groupId><artifactId>${artifactId}</artifactId><dependencies>${dependencies
-    .map(dependency => `<dependency><groupId>com.acme</groupId><artifactId>${dependency}</artifactId></dependency>`)
-    .join('')}</dependencies></project>`;
-
-const dataClass = (namespace: string, simpleName: string, fields: object[]) => JSON.stringify({ simpleName, namespace, fields });
-
-beforeAll(async () => {
-  workspace = await mkdtemp(path.join(tmpdir(), 'dmn-rule-engine-'));
-  await write(path.join(project('demo'), 'pom.xml'), pom('demo', ['base']));
-  await write(path.join(project('base'), 'pom.xml'), pom('base', ['shared']));
-  await write(path.join(project('shared'), 'pom.xml'), pom('shared'));
-  await write(path.join(project('other'), 'pom.xml'), pom('other'));
-  await write(
-    path.join(project('demo'), 'dataclass', 'com', 'acme', 'Invoice.d.json'),
-    dataClass('com.acme', 'Invoice', [
-      { name: 'orderAmount', type: 'java.math.BigDecimal' },
-      { name: 'customer', type: 'com.acme.Customer' },
-      { name: 'lines', type: 'List<com.acme.Line>' }
-    ])
-  );
-  await write(path.join(project('demo'), 'dataclass', 'Broken.d.json'), '{ not json');
-  await write(
-    path.join(project('base'), 'dataclass', 'com', 'acme', 'Customer.d.json'),
-    dataClass('com.acme', 'Customer', [{ name: 'tier' }])
-  );
-  await write(
-    path.join(project('base'), 'dataclass', 'com', 'acme', 'Invoice.d.json'),
-    dataClass('com.acme', 'Invoice', [{ name: 'old' }])
-  );
-  await write(
-    path.join(project('shared'), 'dialog', 'com', 'acme', 'Line', 'LineData.d.json'),
-    dataClass('com.acme', 'Line', [{ name: 'amount', type: 'Number' }])
-  );
-  await write(path.join(project('other'), 'dataclass', 'Unrelated.d.json'), dataClass('com.other', 'Unrelated', [{ name: 'x' }]));
-});
-
-afterAll(async () => {
-  await rm(workspace, { recursive: true, force: true });
-});
-
-test('requiredProjects: the project, then those it requires, directly or not', async () => {
-  const workspaceProjects = ['other', 'shared', 'base', 'demo'].map(project);
-  expect(await requiredProjects(project('demo'), workspaceProjects)).toEqual(['demo', 'base', 'shared'].map(project));
-  expect(await requiredProjects(project('other'), workspaceProjects)).toEqual([project('other')]);
-});
-
-test('projectDataClasses: the data classes and dialog data of the required projects, the first of a name wins', async () => {
-  const dataClasses = await projectDataClasses(project('demo'), ['demo', 'base', 'shared', 'other'].map(project));
-  expect(dataClasses.map(dataClass => dataClass.fullQualifiedName).sort()).toEqual([
-    'com.acme.Customer',
-    'com.acme.Invoice',
-    'com.acme.Line'
-  ]);
-  expect(dataClasses.find(dataClass => dataClass.name === 'Invoice')?.fields.map(field => field.name)).toEqual([
-    'orderAmount',
-    'customer',
-    'lines'
+test('toDataClasses: the data classes of the engine with the field types it names', () => {
+  expect(toDataClasses([invoice])).toEqual([
+    {
+      fullQualifiedName: 'com.acme.Invoice',
+      name: 'Invoice',
+      namespace: 'com.acme',
+      fields: [
+        { name: 'orderAmount', type: 'BigDecimal' },
+        { name: 'lines', type: 'List<com.acme.Line>' }
+      ]
+    }
   ]);
 });
 
-test('the data classes of the files resolve into DMN objects across projects', async () => {
-  const dataClasses = await projectDataClasses(project('demo'), ['demo', 'base', 'shared'].map(project));
-  const objects = dmnObjects(new Map(dataClasses.map(dataClass => [dataClass.fullQualifiedName, dataClass.fields])), ['com.acme.Invoice']);
-  expect(objects.get('com.acme.Invoice')?.fields).toEqual([
-    { name: 'orderAmount', type: 'number' },
-    { name: 'customer', type: { dataClass: 'com.acme.Customer' } },
-    { name: 'lines', type: { listOf: { dataClass: 'com.acme.Line' } } }
+describe('projectDataClasses', () => {
+  beforeEach(() => vi.mocked(designerApi).mockReset());
+
+  test('asks the Designer for the data classes of the project', async () => {
+    const dataClasses = vi.fn(async () => [invoice]);
+    vi.mocked(designerApi).mockResolvedValue({ onDidChangeSelectedElement: vi.fn(), dataClasses });
+    expect((await projectDataClasses('/work/demo')).map(dataClass => dataClass.fullQualifiedName)).toEqual(['com.acme.Invoice']);
+    expect(dataClasses).toHaveBeenCalledWith('/work/demo');
+  });
+
+  test('none without the API of the Designer, or while its engine cannot answer', async () => {
+    await expect(projectDataClasses('/work/demo')).rejects.toThrow('New DMN Rule needs a newer Designer');
+    const notRunning = new Error('The Axon Ivy Engine is not running yet.');
+    vi.mocked(designerApi).mockResolvedValue({ onDidChangeSelectedElement: vi.fn(), dataClasses: () => Promise.reject(notRunning) });
+    await expect(projectDataClasses('/work/demo')).rejects.toBe(notRunning);
+  });
+});
+
+test('the data classes of the engine resolve into DMN objects across projects', () => {
+  const dataClasses = toDataClasses(engineDataClasses);
+  const objects = dmnObjects(new Map(dataClasses.map(dataClass => [dataClass.fullQualifiedName, dataClass.fields])), [
+    'com.axonivy.utils.rule.engine.test.Customer'
+  ]);
+  expect(objects.get('com.axonivy.utils.rule.engine.test.Customer')?.fields).toEqual([
+    { name: 'address', type: { dataClass: 'com.axonivy.utils.rule.engine.test.Address' } },
+    { name: 'age', type: 'number' },
+    { name: 'birthday', type: 'date' },
+    { name: 'lastContact', type: 'date and time' },
+    { name: 'name', type: 'string' },
+    // segment, an enum, is no column
+    { name: 'tags', type: { listOf: 'string' } },
+    { name: 'vip', type: 'boolean' }
   ]);
 });
