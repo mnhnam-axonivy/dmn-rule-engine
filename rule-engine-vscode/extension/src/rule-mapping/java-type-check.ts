@@ -81,7 +81,8 @@ export const checkType = (
   visited = new Set<string>()
 ): Problem[] => {
   const found = simpleName(javaType);
-  const at = path ? `'${path}'` : '';
+  // the component of a structure, e.g. customer.age; empty for the value itself
+  const at = path;
   switch (model.kind) {
     case 'value': {
       const java = dmnTypeOf(shortTypeName(javaType));

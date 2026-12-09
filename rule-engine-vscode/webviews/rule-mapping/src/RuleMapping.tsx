@@ -16,26 +16,30 @@ import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Messenger } from 'vscode-messenger-webview';
-import type { Fallback, MappingRow, MappingView, Problem } from './protocol';
+import type { Fallback, MappingChange, MappingRow, MappingView, Problem } from './protocol';
 import { useViewState } from './useViewState';
 
 const FIELDS = 'rule-mapping-fields';
 
-/** Where the row goes without a mapping of its own. */
-const fallbackText = (t: TFunction, fallback: Fallback) => {
+/** The field the row is mapped to, found by name; empty if there is none. */
+const mappedField = (fallback: Fallback) =>
+  fallback.kind === 'field' || fallback.kind === 'itself' || fallback.kind === 'whole' || fallback.kind === 'entries'
+    ? fallback.target
+    : '';
+
+/** What an empty field means, or how the field was found if not by the name of the row. */
+const fieldHint = (t: TFunction, fallback: Fallback) => {
   switch (fallback.kind) {
-    case 'field':
-      return t('fallbackField', { target: fallback.target });
     case 'itself':
-      return t('fallbackItself', { target: fallback.target });
+      return t('hintItself');
     case 'whole':
-      return t('fallbackWhole', { target: fallback.target });
+      return t('hintWhole');
     case 'entries':
-      return t('fallbackEntries', { target: fallback.target });
+      return t('hintEntries');
     case 'calculation':
-      return t('fallbackCalculation', { target: fallback.target });
+      return t('hintCalculation', { target: fallback.target });
     case 'notWritten':
-      return t('fallbackNotWritten');
+      return t('hintNotWritten');
     default:
       return '';
   }
@@ -52,7 +56,7 @@ const problemText = (t: TFunction, { code, params }: Problem) => {
     case 'objectNotAField':
       return t('problemObjectNotAField', params);
     case 'wrongType':
-      return params.at ? t('problemWrongTypeAt', params) : t('problemWrongType', params);
+      return t('problemWrongType', params);
     case 'missingComponent':
       return t('problemMissingComponent', params);
     case 'notInModel':
@@ -73,53 +77,51 @@ const viewMessageText = (t: TFunction, { code, params }: NonNullable<MappingView
   }
 };
 
-/** The mapping of a row: saved when the field is left or Enter is pressed; Escape restores it. */
-const MappingField = ({ row, readonly, onChange }: { row: MappingRow; readonly: boolean; onChange: (value: string) => void }) => {
-  const { t } = useTranslation();
-  const [value, setValue] = useState(row.value);
+/** The object of the inputs or of the results: saved when the field is left or Enter is pressed; Escape restores it. */
+const ObjectField = ({
+  label,
+  help,
+  value: saved,
+  readonly,
+  onChange
+}: {
+  label: string;
+  help: string;
+  value: string;
+  readonly: boolean;
+  onChange: (value: string) => void;
+}) => {
+  const [value, setValue] = useState(saved);
   const commit = () => {
-    if (value.trim() !== row.value) {
+    if (value.trim() !== saved) {
       onChange(value.trim());
     }
   };
   return (
-    <Flex direction='column' gap={1}>
+    <Flex direction='column' gap={1} className='min-w-72 flex-1'>
+      <span className='text-xs font-semibold'>{label}</span>
       <Input
         value={value}
         list={FIELDS}
         disabled={readonly}
-        placeholder={fallbackText(t, row.fallback)}
-        aria-label={row.name}
+        placeholder={help}
+        aria-label={label}
         onChange={event => setValue(event.target.value)}
         onBlur={commit}
         onKeyDown={event => {
           if (event.key === 'Enter') {
             commit();
           } else if (event.key === 'Escape') {
-            setValue(row.value);
+            setValue(saved);
           }
         }}
       />
-      {row.problems.map(problem => (
-        <Message key={`${problem.code} ${JSON.stringify(problem.params)}`} variant={problem.severity} message={problemText(t, problem)} />
-      ))}
     </Flex>
   );
 };
 
-const MappingTable = ({
-  title,
-  column,
-  rows,
-  readonly,
-  onChange
-}: {
-  title: string;
-  column: string;
-  rows: MappingRow[];
-  readonly: boolean;
-  onChange: (key: string, value: string) => void;
-}) => {
+/** The inputs or the results: where each comes from or goes, read only. */
+const MappingTable = ({ title, column, target, rows }: { title: string; column: string; target: string; rows: MappingRow[] }) => {
   const { t } = useTranslation();
   return (
     <Flex direction='column' gap={1} className='min-w-80 flex-1'>
@@ -129,7 +131,7 @@ const MappingTable = ({
           <TableRow>
             <TableHead>{column}</TableHead>
             <TableHead>{t('type')}</TableHead>
-            <TableHead className='w-1/2'>{t('processData')}</TableHead>
+            <TableHead className='w-1/2'>{target}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -138,8 +140,24 @@ const MappingTable = ({
               <TableCell className='align-top'>{row.name}</TableCell>
               <TableCell className='align-top text-n700'>{row.type}</TableCell>
               <TableCell>
-                {/* a new value from the extension starts the field again */}
-                <MappingField key={row.value} row={row} readonly={readonly} onChange={value => onChange(row.key, value)} />
+                <Flex direction='column' gap={1}>
+                  {/* read only: the field is found by name, its type is checked */}
+                  <Input
+                    value={mappedField(row.fallback)}
+                    readOnly
+                    placeholder={fieldHint(t, row.fallback)}
+                    title={fieldHint(t, row.fallback)}
+                    aria-label={row.name}
+                    aria-invalid={row.problems.some(problem => problem.severity === 'error')}
+                  />
+                  {row.problems.map(problem => (
+                    <Message
+                      key={`${problem.code} ${JSON.stringify(problem.params)}`}
+                      variant={problem.severity}
+                      message={problemText(t, problem)}
+                    />
+                  ))}
+                </Flex>
               </TableCell>
             </TableRow>
           ))}
@@ -149,17 +167,7 @@ const MappingTable = ({
   );
 };
 
-const Detail = ({ label, value }: { label: string; value: string }) => {
-  const { t } = useTranslation();
-  return (
-    <Flex direction='column' gap={1}>
-      <span className='text-xs text-n700'>{label}</span>
-      <code>{value || t('notSet')}</code>
-    </Flex>
-  );
-};
-
-const RuleTaskMapping = ({ view, onChange }: { view: MappingView; onChange: (key: string, value: string) => void }) => {
+const RuleTaskMapping = ({ view, onChange }: { view: MappingView; onChange: (change: MappingChange) => void }) => {
   const { t } = useTranslation();
   return (
     <Flex direction='column' gap={3} className='p-3'>
@@ -167,32 +175,40 @@ const RuleTaskMapping = ({ view, onChange }: { view: MappingView; onChange: (key
         <h2 className='m-0 text-base font-semibold'>{view.name || t('ruleTask')}</h2>
         <span className='text-xs text-n700'>{t('location', { process: view.process, pid: view.pid })}</span>
       </Flex>
-      <Flex gap={4} className='flex-wrap'>
-        <Detail label={t('decision')} value={view.decision} />
-        <Detail label={t('inputObject')} value={view.inputObject} />
-        <Detail label={t('outputObject')} value={view.outputObject} />
+      <Flex direction='column' gap={1}>
+        <span className='text-xs text-n700'>{t('decision')}</span>
+        <code>{view.decision || t('notSet')}</code>
       </Flex>
+      <datalist id={FIELDS}>
+        {view.fields.map(field => (
+          <option key={field} value={field} />
+        ))}
+      </datalist>
+      {/* a new value from the extension starts the fields again */}
+      <Flex gap={4} className='flex-wrap' key={`${view.inputObject}|${view.outputObject}`}>
+        <ObjectField
+          label={t('inputObject')}
+          help={t('inputObjectHelp')}
+          value={view.inputObject}
+          readonly={view.readonly}
+          onChange={value => onChange({ key: 'input', value })}
+        />
+        <ObjectField
+          label={t('outputObject')}
+          help={t('outputObjectHelp')}
+          value={view.outputObject}
+          readonly={view.readonly}
+          onChange={value => onChange({ key: 'output', value })}
+        />
+      </Flex>
+      <span className='text-xs text-n700'>{view.readonly ? t('readonly') : t('help')}</span>
       {view.message ? (
         <Message variant='warning' message={viewMessageText(t, view.message)} />
       ) : (
-        <>
-          <span className='text-xs text-n700'>{view.readonly ? t('readonly') : t('help')}</span>
-          <datalist id={FIELDS}>
-            {view.fields.map(field => (
-              <option key={field} value={field} />
-            ))}
-          </datalist>
-          <Flex gap={4} className='flex-wrap items-start'>
-            <MappingTable title={t('inputs')} column={t('inputColumn')} rows={view.inputs} readonly={view.readonly} onChange={onChange} />
-            <MappingTable
-              title={t('results')}
-              column={t('resultColumn')}
-              rows={view.results}
-              readonly={view.readonly}
-              onChange={onChange}
-            />
-          </Flex>
-        </>
+        <Flex gap={4} className='flex-wrap items-start'>
+          <MappingTable title={t('inputs')} column={t('inputColumn')} target={t('comesFrom')} rows={view.inputs} />
+          <MappingTable title={t('results')} column={t('resultColumn')} target={t('goesTo')} rows={view.results} />
+        </Flex>
       )}
     </Flex>
   );
@@ -200,7 +216,7 @@ const RuleTaskMapping = ({ view, onChange }: { view: MappingView; onChange: (key
 
 export const RuleMapping = ({ messenger }: { messenger: Messenger }) => {
   const { t } = useTranslation();
-  const { state, setMapping } = useViewState(messenger);
+  const { state, setObject } = useViewState(messenger);
   switch (state.kind) {
     case 'noDesigner':
       return <PanelMessage icon={IvyIcons.InfoCircle} message={t('noDesigner')} />;
@@ -215,6 +231,6 @@ export const RuleMapping = ({ messenger }: { messenger: Messenger }) => {
     case 'error':
       return <PanelMessage icon={IvyIcons.ErrorXMark} message={t('loadError', { message: state.message })} />;
     case 'mapping':
-      return <RuleTaskMapping view={state.view} onChange={setMapping} />;
+      return <RuleTaskMapping view={state.view} onChange={setObject} />;
   }
 };

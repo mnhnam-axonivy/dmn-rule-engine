@@ -46,18 +46,6 @@ record RuleSelection(String model, String decision) {
     return new RuleSelection(model.trim(), decision);
   }
 
-  String choice() {
-    return Conf.choice(model, decision);
-  }
-
-  String inputKey(String input) {
-    return Conf.inputKey(choice(), input);
-  }
-
-  String outputKey(String decisionName, String output) {
-    return Conf.outputKey(choice(), decisionName, output);
-  }
-
   String described() {
     return decision == null ? "the model '" + model + "'" : "the decision '" + decision + "' in model '" + model + "'";
   }
