@@ -1,8 +1,10 @@
 import {
   commands,
   Disposable,
+  l10n,
   RelativePattern,
   Uri,
+  window,
   workspace,
   type ExtensionContext,
   type FileSystemWatcher,
@@ -11,13 +13,19 @@ import {
 } from 'vscode';
 import type { Messenger } from 'vscode-messenger';
 import type { WebviewIdMessageParticipant } from 'vscode-messenger-common';
+import type { DesignerApi, ProcessElement } from '../designer';
+import { ivyProjects } from '../ivy-projects';
 import { createWebViewContent, webviewRoot } from '../page/webview-helper';
-import type { ProcessElement } from '../designer';
-import { ReadyNotification, StateNotification, type ViewState } from './rule-mapping-protocol';
-import { findRuleTask } from './rule-task';
+import { projectOf } from '../project-paths';
+import { parseDmn, type DmnModel } from './dmn-model';
+import { mappingView, parseChoice, RULE_TASK_CLASS } from './mapping-view';
+import { ReadyNotification, SetMappingNotification, StateNotification, type MappingChange, type ViewState } from './rule-mapping-protocol';
+import { elementName } from './rule-task';
 
 export const RULE_MAPPING_VIEW = 'dmnRuleEngine.ruleMapping';
 const WEBVIEW = 'rule-mapping';
+// as ProjectDmnFiles of rule-engine lists them
+const IGNORED_FOLDERS = '**/{target,classes,node_modules}/**';
 
 const processName = (uri: Uri) =>
   uri.path
@@ -25,24 +33,35 @@ const processName = (uri: Uri) =>
     .pop()
     ?.replace(/\.p\.json$/, '') ?? '';
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 /**
- * The Rule Mapping view: opens when a Business Rule Task is selected in a process editor and shows it. It reads the
- * element from its process file, and again when the file changes, e.g. after an edit of the inscription.
+ * The Rule Mapping view: opens when a Business Rule Task is selected in a process editor and maps its inputs and results
+ * on their own. The Designer reads the task, its process data and saves its mapping through its engine; the model comes
+ * from its .dmn file. The view reads all again when the process file or a .dmn file changes.
  */
 export class RuleMappingView implements WebviewViewProvider, Disposable {
   private view?: WebviewView;
   private participant?: WebviewIdMessageParticipant;
   private viewListeners: Disposable[] = [];
   private state: ViewState = { kind: 'noRuleTask' };
+  private designer?: DesignerApi;
   private selected?: ProcessElement;
-  private watcher?: FileSystemWatcher;
+  private processWatcher?: FileSystemWatcher;
   private watched?: string;
-  private reads = 0;
+  private readonly modelWatcher: FileSystemWatcher;
+  private loads = 0;
 
   constructor(
     private readonly context: ExtensionContext,
     private readonly messenger: Messenger
-  ) {}
+  ) {
+    this.modelWatcher = workspace.createFileSystemWatcher('**/*.dmn');
+    const reload = () => this.state.kind === 'mapping' && this.load(false);
+    this.modelWatcher.onDidChange(reload);
+    this.modelWatcher.onDidCreate(reload);
+    this.modelWatcher.onDidDelete(reload);
+  }
 
   resolveWebviewView(view: WebviewView) {
     this.disposeView();
@@ -52,6 +71,7 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     const fromView = { sender: this.participant };
     this.viewListeners = [
       this.messenger.onNotification(ReadyNotification, () => this.post(), fromView),
+      this.messenger.onNotification(SetMappingNotification, change => this.save(change), fromView),
       view.onDidDispose(() => {
         if (this.view === view) {
           this.disposeView();
@@ -61,42 +81,109 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     view.webview.html = createWebViewContent(this.context, view.webview, WEBVIEW);
   }
 
-  /** The Designer does not share its selection: this view cannot show anything. */
-  noDesigner() {
-    this.state = { kind: 'noDesigner' };
-    this.post();
+  /** The API of the Designer; without it, this view cannot show anything. */
+  setDesigner(designer?: DesignerApi) {
+    this.designer = designer;
+    if (!designer) {
+      this.show({ kind: 'noDesigner' });
+    }
   }
 
   /** A new selection in a process editor: a Business Rule Task opens this view. */
   async select(element?: ProcessElement) {
     this.selected = element;
     this.watch(element);
-    await this.read(true);
+    await this.load(true);
   }
 
-  private async read(reveal: boolean) {
+  private async load(reveal: boolean) {
     const element = this.selected;
-    const read = ++this.reads;
-    const uri = element && Uri.parse(element.uri);
-    const task = uri && (await this.ruleTask(uri, element.pid));
-    if (read !== this.reads) {
-      // a newer selection or change
+    const designer = this.designer;
+    const load = ++this.loads;
+    // a newer selection or change wins
+    const current = () => load === this.loads;
+    if (!designer) {
+      this.show({ kind: 'noDesigner' });
       return;
     }
-    this.state = task && uri ? { kind: 'ruleTask', process: processName(uri), task } : { kind: 'noRuleTask' };
-    this.post();
-    if (task && reveal) {
-      await this.reveal();
+    if (!element) {
+      this.show({ kind: 'noRuleTask' });
+      return;
+    }
+    try {
+      const config = await designer.programConfig(element);
+      if (!current()) {
+        return;
+      }
+      if (config?.javaClass !== RULE_TASK_CLASS) {
+        this.show({ kind: 'noRuleTask' });
+        return;
+      }
+      if (reveal) {
+        if (this.state.kind !== 'mapping') {
+          this.show({ kind: 'loading' });
+        }
+        void this.reveal();
+      }
+      const uri = Uri.parse(element.uri);
+      const choice = parseChoice(config.userConfig.decision);
+      const [info, model, name] = await Promise.all([
+        designer.processData(element),
+        choice ? this.model(uri, choice.model) : undefined,
+        this.elementName(uri, element.pid)
+      ]);
+      if (current()) {
+        const source = {
+          name,
+          process: processName(uri),
+          pid: element.pid,
+          userConfig: config.userConfig,
+          readonly: config.readonly,
+          model
+        };
+        this.show({ kind: 'mapping', view: mappingView(source, info) });
+      }
+    } catch (error) {
+      if (current()) {
+        this.show({ kind: 'error', message: messageOf(error) });
+      }
     }
   }
 
-  private async ruleTask(uri: Uri, pid: string) {
-    try {
-      const content = new TextDecoder().decode(await workspace.fs.readFile(uri));
-      return findRuleTask(JSON.parse(content), pid);
-    } catch {
+  /** The .dmn file of the model in the project of the process, else in another project, as rule-engine finds it. */
+  private async model(process: Uri, model: string): Promise<DmnModel | 'unreadable' | undefined> {
+    const files = await workspace.findFiles(`**/${model}.dmn`, IGNORED_FOLDERS);
+    const project = projectOf(process.fsPath, await ivyProjects());
+    const file = files.find(candidate => project && projectOf(candidate.fsPath, [project])) ?? files[0];
+    if (!file) {
       return undefined;
     }
+    try {
+      return parseDmn(new TextDecoder().decode(await workspace.fs.readFile(file)));
+    } catch {
+      return 'unreadable';
+    }
+  }
+
+  private async elementName(process: Uri, pid: string) {
+    try {
+      return elementName(JSON.parse(new TextDecoder().decode(await workspace.fs.readFile(process))), pid) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  private async save({ key, value }: MappingChange) {
+    const element = this.selected;
+    if (!element || !this.designer) {
+      return;
+    }
+    try {
+      await this.designer.saveProgramConfig(element, { [key]: value });
+    } catch (error) {
+      void window.showErrorMessage(l10n.t('Cannot save the mapping: {0}', messageOf(error)));
+    }
+    await this.load(false);
   }
 
   private watch(element?: ProcessElement) {
@@ -104,12 +191,14 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     if (uri?.toString() === this.watched) {
       return;
     }
-    this.watcher?.dispose();
-    this.watcher = undefined;
+    this.processWatcher?.dispose();
+    this.processWatcher = undefined;
     this.watched = uri?.toString();
     if (uri) {
-      this.watcher = workspace.createFileSystemWatcher(new RelativePattern(Uri.joinPath(uri, '..'), uri.path.split('/').pop() ?? ''));
-      this.watcher.onDidChange(() => this.read(false));
+      this.processWatcher = workspace.createFileSystemWatcher(
+        new RelativePattern(Uri.joinPath(uri, '..'), uri.path.split('/').pop() ?? '')
+      );
+      this.processWatcher.onDidChange(() => this.load(false));
     }
   }
 
@@ -128,6 +217,11 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
     }
   }
 
+  private show(state: ViewState) {
+    this.state = state;
+    this.post();
+  }
+
   private post() {
     if (this.participant) {
       this.messenger.sendNotification(StateNotification, this.participant, this.state);
@@ -143,6 +237,7 @@ export class RuleMappingView implements WebviewViewProvider, Disposable {
 
   dispose() {
     this.disposeView();
-    this.watcher?.dispose();
+    this.processWatcher?.dispose();
+    this.modelWatcher.dispose();
   }
 }
