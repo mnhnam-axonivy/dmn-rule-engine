@@ -2,10 +2,10 @@
   "Only letters, digits, and underscores are allowed -- Separate by single \".\" or \"-\" -- No spaces -- Cannot be empty": "英字、数字、アンダースコアのみ使用できます。単一の \".\" または \"-\" で区切ってください。空白は使用できません。空欄にはできません。",
   "A DMN rule with this name already exists: {0}": "この名前の DMN ルールは既に存在します: {0}",
   "New DMN Rule": "新しい DMN ルール",
-  "Select one of the available projects": "利用可能なプロジェクトを選択",
   "Enter a rule name, e.g. member-discount": "ルール名を入力してください (例: member-discount)",
   "DMN Rule {0}": "DMN ルール {0}",
   "{0} has no field that can be a column of a decision table.": "{0} には、デシジョンテーブルの列にできるフィールドがありません。",
-  "The Axon Ivy Designer does not share the data classes of its engine: New DMN Rule needs a newer Designer.": "Axon Ivy Designer がエンジンのデータクラスを共有していません。新しい DMN ルールには新しい Designer が必要です。",
-  "Cannot save the mapping: {0}": "マッピングを保存できません: {0}"
+  "Cannot save the mapping: {0}": "マッピングを保存できません: {0}",
+  "The process {0} is not in an Axon Ivy project of the workspace.": "プロセス {0} はワークスペースの Axon Ivy プロジェクトにありません。",
+  "Cannot choose the new rule as the decision of the task: {0}": "新しいルールをタスクのデシジョンとして選択できません: {0}"
 }

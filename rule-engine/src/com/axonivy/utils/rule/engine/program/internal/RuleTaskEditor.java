@@ -16,8 +16,7 @@ public class RuleTaskEditor {
   public static final String DECISION_GROUP = "📋 Decision";
   public static final String DECISION_HELP = String.join("\n",
       "A decision of a .dmn file of this project.",
-      "New file: Axon Ivy > New > DMN Rule in the menu of the project.",
-      "Its inputs and results: DMN Rules view in the panel of VS Code.");
+      "New file and the objects of its inputs and results: DMN Rules view in the panel of VS Code.");
   public static final String NOT_SUPPORTED = EditorTexts.NOT_SUPPORTED;
   private static final String DECISION_LABEL = "DMN decision:";
 

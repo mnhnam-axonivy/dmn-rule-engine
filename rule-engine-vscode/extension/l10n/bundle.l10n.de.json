@@ -2,10 +2,10 @@
   "Only letters, digits, and underscores are allowed -- Separate by single \".\" or \"-\" -- No spaces -- Cannot be empty": "Nur Buchstaben, Ziffern und Unterstriche sind zulässig. Trennen Sie Segmente mit einem einzelnen „.“ oder „-“. Leerzeichen sind nicht zulässig. Das Feld darf nicht leer sein.",
   "A DMN rule with this name already exists: {0}": "Eine DMN-Regel mit diesem Namen ist bereits vorhanden: {0}",
   "New DMN Rule": "Neue DMN-Regel",
-  "Select one of the available projects": "Eines der verfügbaren Projekte auswählen",
   "Enter a rule name, e.g. member-discount": "Geben Sie einen Regelnamen ein, z. B. member-discount",
   "DMN Rule {0}": "DMN-Regel {0}",
   "{0} has no field that can be a column of a decision table.": "{0} hat kein Feld, das eine Spalte einer Entscheidungstabelle sein kann.",
-  "The Axon Ivy Designer does not share the data classes of its engine: New DMN Rule needs a newer Designer.": "Der Axon Ivy Designer teilt die Datenklassen seiner Engine nicht mit: Neue DMN-Regel braucht einen neueren Designer.",
-  "Cannot save the mapping: {0}": "Die Zuordnung kann nicht gespeichert werden: {0}"
+  "Cannot save the mapping: {0}": "Die Zuordnung kann nicht gespeichert werden: {0}",
+  "The process {0} is not in an Axon Ivy project of the workspace.": "Der Prozess {0} liegt in keinem Axon Ivy-Projekt des Arbeitsbereichs.",
+  "Cannot choose the new rule as the decision of the task: {0}": "Die neue Regel kann nicht als Entscheidung des Tasks gewählt werden: {0}"
 }

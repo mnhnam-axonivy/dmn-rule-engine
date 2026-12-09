@@ -48,3 +48,5 @@ export type MappingChange = { key: 'input' | 'output'; value: string };
 export const StateNotification: NotificationType<ViewState> = { method: 'ruleMapping/state' };
 export const ReadyNotification: NotificationType<void> = { method: 'ruleMapping/ready' };
 export const SetMappingNotification: NotificationType<MappingChange> = { method: 'ruleMapping/set' };
+/** A new rule for the task, see New DMN Rule. */
+export const NewRuleNotification: NotificationType<void> = { method: 'ruleMapping/newRule' };

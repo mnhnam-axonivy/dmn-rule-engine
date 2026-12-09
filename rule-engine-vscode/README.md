@@ -11,7 +11,7 @@ The extension gets the data classes from the Designer and tells the page which f
 
 ## The data classes
 
-`extension/src/data-classes` gets the data classes from the Axon Ivy Designer: `dataClasses(projectDirectory)` of its API asks the engine, the way the process editor does, for the data classes of the project and of the projects it requires, as the engine compiled them. Their field types are named as in the data class editor, e.g. `BigDecimal`, `Date` or `List<com.acme.Line>`. The engine gives the fields in alphabetical order, so the columns come in that order. While the engine does not run or does not know the project, the page shows the error.
+`extension/src/data-classes` reads the data classes from the process data of the Business Rule Task, which the Axon Ivy Designer answers with `processData(element)` of its API: the engine gives `in` and the fields of every type it leads to, as it compiled them. Their field types are named as in the data class editor, e.g. `BigDecimal`, `Date` or `List<com.acme.Line>`. The page offers `in` and the fields of a data class it leads to, e.g. `in.invoice`, as input and output objects. The engine gives the fields in alphabetical order, so the columns come in that order.
 
 ## The DMN file
 
