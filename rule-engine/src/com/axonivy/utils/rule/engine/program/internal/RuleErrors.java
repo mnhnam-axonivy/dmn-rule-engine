@@ -3,7 +3,6 @@ package com.axonivy.utils.rule.engine.program.internal;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException;
-import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException;
 
 import ch.ivyteam.ivy.bpm.error.BpmError;
 
@@ -11,7 +10,6 @@ import ch.ivyteam.ivy.bpm.error.BpmError;
 public final class RuleErrors {
 
   public static final String TIMEOUT = "rule:engine:timeout";
-  public static final String UNREACHABLE = "rule:engine:unreachable";
   /** Unknown model or decision, invalid DMN file or failed evaluation. */
   public static final String DMN = "rule:engine:dmn";
   /** Incomplete configuration, or process data that cannot be mapped. */
@@ -49,9 +47,6 @@ public final class RuleErrors {
   }
 
   private static String code(RuleEngineException ex) {
-    if (ex instanceof RuleEngineTimeoutException) {
-      return TIMEOUT;
-    }
-    return ex instanceof RuleEngineUnreachableException ? UNREACHABLE : DMN;
+    return ex instanceof RuleEngineTimeoutException ? TIMEOUT : DMN;
   }
 }
