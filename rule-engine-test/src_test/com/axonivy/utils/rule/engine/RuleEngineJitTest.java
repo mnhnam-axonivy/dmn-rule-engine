@@ -32,7 +32,7 @@ import ch.ivyteam.ivy.bpm.engine.client.BpmClient;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.scripting.objects.Date;
 
-/** End to end with the KIE engine of rule-engine-jit and dmn/invoice-discount.dmn of the demo. */
+/** End to end with the KIE engine of rule-engine and dmn/invoice-discount.dmn of the demo. */
 @IvyProcessTest
 class RuleEngineJitTest {
 

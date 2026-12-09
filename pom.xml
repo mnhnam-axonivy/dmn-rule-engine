@@ -8,8 +8,6 @@
 
   <modules>
     <module>rule-engine</module>
-    <!-- optional: without it, the connector uses the engine at RuleEngine.Url -->
-    <module>rule-engine-jit</module>
     <!-- a project of its own: the KIE editor is big -->
     <module>rule-engine-editor</module>
     <module>rule-engine-demo</module>
