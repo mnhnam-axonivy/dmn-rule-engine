@@ -52,7 +52,7 @@ public final class FieldLocator {
       }
       for (var property : properties) {
         Class<?> nested = TypeUtils.rawType(property.type());
-        if (TypeUtils.isProjectClass(nested) && !node.parents().contains(nested) && nested != node.type()) {
+        if (TypeUtils.isDataClass(nested) && !node.parents().contains(nested) && nested != node.type()) {
           var parents = new ArrayList<>(node.parents());
           parents.add(node.type());
           queue.add(new Node(nested, node.expression() + "." + property.name(), node.depth() + 1, parents));

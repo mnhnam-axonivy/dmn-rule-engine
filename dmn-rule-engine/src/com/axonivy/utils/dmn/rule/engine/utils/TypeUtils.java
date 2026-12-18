@@ -2,11 +2,10 @@ package com.axonivy.utils.dmn.rule.engine.utils;
 
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
-import java.util.List;
+
+import ch.ivyteam.ivy.scripting.objects.CompositeObject;
 
 public final class TypeUtils {
-
-  private static final List<String> FRAMEWORK_PACKAGES = List.of("java.", "javax.", "jakarta.", "ch.ivyteam.");
 
   private TypeUtils() {}
 
@@ -16,18 +15,8 @@ public final class TypeUtils {
     return raw == null ? Object.class : raw;
   }
 
-  public static boolean isFrameworkClass(Class<?> type) {
-    String name = type.getName();
-    return FRAMEWORK_PACKAGES.stream().anyMatch(name::startsWith);
-  }
-
-  /** @return whether it is a class of a project: no framework class, primitive, enum, array or interface */
-  public static boolean isProjectClass(Class<?> type) {
-    return type != null && !type.isPrimitive() && !type.isEnum() && !type.isArray() && !type.isInterface()
-        && !isFrameworkClass(type);
-  }
-
+  /** @return whether it is a data class of Axon Ivy: every one extends CompositeObject */
   public static boolean isDataClass(Class<?> type) {
-    return isProjectClass(type) && !Modifier.isAbstract(type.getModifiers());
+    return CompositeObject.class.isAssignableFrom(type) && !Modifier.isAbstract(type.getModifiers());
   }
 }

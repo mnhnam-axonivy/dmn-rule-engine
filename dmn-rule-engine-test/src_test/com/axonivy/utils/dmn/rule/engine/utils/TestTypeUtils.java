@@ -15,6 +15,7 @@ import com.axonivy.utils.dmn.rule.engine.test.Customer;
 import com.axonivy.utils.dmn.rule.engine.test.Segment;
 import com.axonivy.utils.dmn.rule.engine.test.TestData;
 
+import ch.ivyteam.ivy.scripting.objects.CompositeObject;
 import ch.ivyteam.ivy.scripting.objects.Date;
 
 class TestTypeUtils {
@@ -27,8 +28,7 @@ class TestTypeUtils {
 
   @ParameterizedTest
   @MethodSource("classes")
-  void projectAndDataClasses(Class<?> type, boolean projectClass, boolean dataClass) {
-    assertThat(TypeUtils.isProjectClass(type)).isEqualTo(projectClass);
+  void isDataClass(Class<?> type, boolean dataClass) {
     assertThat(TypeUtils.isDataClass(type)).isEqualTo(dataClass);
   }
 
@@ -45,16 +45,16 @@ class TestTypeUtils {
   @SuppressWarnings("unused")
   static Stream<Arguments> classes() {
     return Stream.of(
-        argumentSet("a data class", Customer.class, true, true),
-        argumentSet("an abstract class", Shape.class, true, false),
-        argumentSet("an enum", Segment.class, false, false),
-        argumentSet("an interface", Named.class, false, false),
-        argumentSet("a class of Java", String.class, false, false),
-        argumentSet("a class of Axon Ivy", Date.class, false, false),
-        argumentSet("a primitive", int.class, false, false));
+        argumentSet("a data class", Customer.class, true),
+        argumentSet("an abstract data class", Shape.class, false),
+        argumentSet("a class of the project", TestTypeUtils.class, false),
+        argumentSet("an enum", Segment.class, false),
+        argumentSet("a class of Java", String.class, false),
+        argumentSet("a class of Axon Ivy", Date.class, false));
   }
 
-  private abstract static class Shape {}
+  private abstract static class Shape extends CompositeObject {
 
-  private interface Named {}
+    private static final long serialVersionUID = 1L;
+  }
 }

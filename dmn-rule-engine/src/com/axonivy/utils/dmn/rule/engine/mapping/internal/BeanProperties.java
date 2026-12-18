@@ -13,7 +13,7 @@ import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.axonivy.utils.dmn.rule.engine.utils.TypeUtils;
+import ch.ivyteam.ivy.scripting.objects.CompositeObject;
 
 /** The fields of a class that have a public getter, in declaration order, then the getters without a field. */
 public final class BeanProperties {
@@ -110,10 +110,15 @@ public final class BeanProperties {
   /** The fields of a superclass come first. */
   private static List<Class<?>> hierarchy(Class<?> beanClass) {
     var hierarchy = new ArrayList<Class<?>>();
-    for (Class<?> type = beanClass; type != null && !TypeUtils.isFrameworkClass(type); type = type.getSuperclass()) {
+    for (Class<?> type = beanClass; type != null && !isBase(type); type = type.getSuperclass()) {
       hierarchy.addFirst(type);
     }
     return hierarchy;
+  }
+
+  /** CompositeObject, which every data class extends, and the types above it have no fields of the data. */
+  private static boolean isBase(Class<?> type) {
+    return type.isAssignableFrom(CompositeObject.class);
   }
 
   private static Optional<Method> getter(Class<?> beanClass, String field) {
@@ -132,7 +137,7 @@ public final class BeanProperties {
   }
 
   private static Optional<String> propertyName(Method method) {
-    if (!isGetter(method) || TypeUtils.isFrameworkClass(method.getDeclaringClass())) {
+    if (!isGetter(method) || isBase(method.getDeclaringClass())) {
       return Optional.empty();
     }
     String name = method.getName();
