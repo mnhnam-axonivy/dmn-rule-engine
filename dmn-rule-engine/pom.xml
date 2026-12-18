@@ -12,10 +12,145 @@
   <artifactId>dmn-rule-engine</artifactId>
   <version>14.0.0-SNAPSHOT</version>
   <packaging>iar</packaging>
+  <properties>
+    <kie.version>10.2.0</kie.version>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>com.axonivy.ivy.api</groupId>
       <artifactId>ivy-api</artifactId>
+    </dependency>
+    <!-- the DMN engine: the JIT executor of Apache KIE inside the Ivy Engine -->
+    <dependency>
+      <groupId>org.kie</groupId>
+      <artifactId>kie-dmn-core</artifactId>
+      <version>${kie.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>slf4j-api</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>jakarta.xml.bind</groupId>
+          <artifactId>jakarta.xml.bind-api</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>jakarta.activation</groupId>
+          <artifactId>jakarta.activation-api</artifactId>
+        </exclusion>
+        <!-- not needed to evaluate or validate DMN: -->
+        <!-- the Java compiler and the Drools rule language (DRL): DMN compiles no Java and parses no DRL -->
+        <exclusion>
+          <groupId>org.drools</groupId>
+          <artifactId>drools-ecj</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.antlr</groupId>
+          <artifactId>antlr-runtime</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.drools</groupId>
+          <artifactId>drools-drl-parser</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.drools</groupId>
+          <artifactId>drools-drl-ast</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.drools</groupId>
+          <artifactId>drools-drl-extensions</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.drools</groupId>
+          <artifactId>drools-mvel-parser</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.drools</groupId>
+          <artifactId>drools-alphanetwork-compiler</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.kie</groupId>
+          <artifactId>kie-util-maven-support</artifactId>
+        </exclusion>
+        <!-- a DMN model that calls a PMML model, and its JSON (Jackson 2) -->
+        <exclusion>
+          <groupId>org.kie</groupId>
+          <artifactId>efesto-compilation-manager-core</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.kie</groupId>
+          <artifactId>efesto-runtime-manager-core</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.kie</groupId>
+          <artifactId>efesto-common-utils</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.jpmml</groupId>
+          <artifactId>pmml-model</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-databind</artifactId>
+        </exclusion>
+        <!-- XStream reads DMN with StAX; nothing uses commons-codec; kie-dmn-validation has its own copy of the
+          schemas -->
+        <exclusion>
+          <groupId>io.github.x-stream</groupId>
+          <artifactId>mxparser</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>commons-codec</groupId>
+          <artifactId>commons-codec</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.kie</groupId>
+          <artifactId>kie-dmn-xsd-resources</artifactId>
+        </exclusion>
+        <!-- declared below, without its cached W3C files -->
+        <exclusion>
+          <groupId>org.xmlresolver</groupId>
+          <artifactId>xmlresolver</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.kie</groupId>
+      <artifactId>kie-dmn-validation</artifactId>
+      <version>${kie.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>slf4j-api</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.kie</groupId>
+          <artifactId>kie-dmn-xsd-resources</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- the resources of KIE (ResourceFactory): reached only through the excluded DRL parser -->
+    <dependency>
+      <groupId>org.drools</groupId>
+      <artifactId>drools-io</artifactId>
+      <version>${kie.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>slf4j-api</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- Saxon (FEEL matches and replace) needs the resolver, not its cached W3C files (classifier data). The version
+      of Saxon-HE, keep it with the version of KIE. -->
+    <dependency>
+      <groupId>org.xmlresolver</groupId>
+      <artifactId>xmlresolver</artifactId>
+      <version>5.3.3</version>
     </dependency>
   </dependencies>
   <repositories>
