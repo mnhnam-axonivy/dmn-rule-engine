@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.axonivy.com/14.0/project/data-class.json",
+  "simpleName": "Customer",
+  "namespace": "com.axonivy.utils.dmn.rule.engine.test",
+  "fields": [
+    {
+      "name": "name"
+    },
+    {
+      "name": "age",
+      "type": "java.lang.Integer"
+    },
+    {
+      "name": "birthday",
+      "type": "Date"
+    },
+    {
+      "name": "tags",
+      "type": "List<String>"
+    },
+    {
+      "name": "address",
+      "type": "com.axonivy.utils.dmn.rule.engine.test.Address"
+    }
+  ]
+}
