@@ -10,40 +10,42 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import com.axonivy.utils.dmn.rule.engine.mapping.MappedType.Any;
 import com.axonivy.utils.dmn.rule.engine.mapping.MappedType.ListOf;
-import com.axonivy.utils.dmn.rule.engine.mapping.MappedType.Other;
 import com.axonivy.utils.dmn.rule.engine.mapping.MappedType.Structure;
+import com.axonivy.utils.dmn.rule.engine.mapping.MappedType.Unsupported;
 import com.axonivy.utils.dmn.rule.engine.mapping.MappedType.Value;
 
 class TestMappedType {
 
   @ParameterizedTest
   @MethodSource("types")
-  void labelAndSignature(MappedType type, String label, String signature) {
+  void of(String name, Class<? extends MappedType> kind, String label, String signature) {
+    var type = MappedTypes.type(name);
+
+    assertThat(type).isInstanceOf(kind);
     assertThat(type.label()).isEqualTo(label);
     assertThat(type.signature()).isEqualTo(signature);
   }
 
   @Test
   void structureThatContainsItself_isSpelledOutOnce() {
-    var node = new Structure("tNode");
-    node.addComponent("name", new Value(DmnType.STRING));
-    node.addComponent("next", node);
-
-    assertThat(node.signature()).isEqualTo("structure(name: string, next: tNode)");
+    assertThat(MappedTypes.type("tNode").signature()).isEqualTo("structure(name: string, next: tNode)");
   }
 
   @SuppressWarnings("unused")
   static Stream<Arguments> types() {
-    var address = new Structure("tAddress");
-    address.addComponent("city", new Value(DmnType.STRING));
     return Stream.of(
-        argumentSet("a value", new Value(DmnType.DATE_AND_TIME), "date and time", "date and time"),
-        argumentSet("a structure", address, "structure", "structure(city: string)"),
-        argumentSet("a list", new ListOf(address), "list of structure", "list of structure(city: string)"),
-        argumentSet("another type", new Other("days and time duration"), "days and time duration",
-            "days and time duration"),
-        argumentSet("no type", new Other(null), null, "Any"),
-        argumentSet("a list without a type", new ListOf(new Other(null)), "list of Any", "list of Any"));
+        argumentSet("a value", "date and time", Value.class, "date and time", "date and time"),
+        argumentSet("a type of the model on a built-in type", "tAmount", Value.class, "number", "number"),
+        argumentSet("a type that is not supported", "days and time duration", Unsupported.class,
+            "days and time duration", "days and time duration"),
+        argumentSet("no type", "Any", Any.class, "Any", "Any"),
+        argumentSet("a structure", "tAddress", Structure.class, "structure", "structure(city: string)"),
+        argumentSet("a list", "tAddresses", ListOf.class, "list of structure", "list of structure(city: string)"),
+        argumentSet("a list that spells out its structure", "tCities", ListOf.class, "list of structure",
+            "list of structure(city: string)"),
+        argumentSet("a list of values", "tNames", ListOf.class, "list of string", "list of string"),
+        argumentSet("a list without a type", "tAnything", ListOf.class, "list of Any", "list of Any"));
   }
 }
