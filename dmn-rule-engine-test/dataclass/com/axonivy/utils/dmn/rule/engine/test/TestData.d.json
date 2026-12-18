@@ -17,6 +17,10 @@
     {
       "name": "labels",
       "type": "List<String>"
+    },
+    {
+      "name": "positions",
+      "type": "List<com.axonivy.utils.dmn.rule.engine.test.Address>"
     }
   ]
 }

@@ -21,6 +21,10 @@ public final class MappedTypes {
         <itemDefinition name="tAddress">
           <itemComponent name="city"><typeRef>string</typeRef></itemComponent>
         </itemDefinition>
+        <itemDefinition name="tPostalAddress">
+          <itemComponent name="city"><typeRef>string</typeRef></itemComponent>
+          <itemComponent name="zip"><typeRef>string</typeRef></itemComponent>
+        </itemDefinition>
         <itemDefinition name="tAddresses" isCollection="true"><typeRef>tAddress</typeRef></itemDefinition>
         <itemDefinition name="tCities" isCollection="true">
           <itemComponent name="city"><typeRef>string</typeRef></itemComponent>
@@ -28,6 +32,12 @@ public final class MappedTypes {
         <itemDefinition name="tNames" isCollection="true"><typeRef>string</typeRef></itemDefinition>
         <itemDefinition name="tAnything" isCollection="true"/>
         <itemDefinition name="tAmount"><typeRef>number</typeRef></itemDefinition>
+        <itemDefinition name="tCustomer">
+          <itemComponent name="name"><typeRef>string</typeRef></itemComponent>
+          <itemComponent name="birthday"><typeRef>date</typeRef></itemComponent>
+          <itemComponent name="tags" isCollection="true"><typeRef>string</typeRef></itemComponent>
+          <itemComponent name="address"><typeRef>tAddress</typeRef></itemComponent>
+        </itemDefinition>
         <itemDefinition name="tNode">
           <itemComponent name="name"><typeRef>string</typeRef></itemComponent>
           <itemComponent name="next"><typeRef>tNode</typeRef></itemComponent>
@@ -44,6 +54,10 @@ public final class MappedTypes {
   private static final DMNModel MODEL = compile();
 
   private MappedTypes() {}
+
+  public static MappedType value(DmnType type) {
+    return new MappedType.Value(type);
+  }
 
   /** @param name of an item definition above or of a built-in type */
   public static MappedType type(String name) {
