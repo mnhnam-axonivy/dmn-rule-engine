@@ -38,9 +38,28 @@ public final class MappedTypes {
           <itemComponent name="tags" isCollection="true"><typeRef>string</typeRef></itemComponent>
           <itemComponent name="address"><typeRef>tAddress</typeRef></itemComponent>
         </itemDefinition>
+        <itemDefinition name="tContact">
+          <itemComponent name="name"><typeRef>string</typeRef></itemComponent>
+          <itemComponent name="address"><typeRef>tPostalAddress</typeRef></itemComponent>
+        </itemDefinition>
         <itemDefinition name="tNode">
           <itemComponent name="name"><typeRef>string</typeRef></itemComponent>
           <itemComponent name="next"><typeRef>tNode</typeRef></itemComponent>
+        </itemDefinition>
+        <itemDefinition name="tOffer">
+          <itemComponent name="product"><typeRef>string</typeRef></itemComponent>
+          <itemComponent name="score"><typeRef>number</typeRef></itemComponent>
+          <itemComponent name="validUntil"><typeRef>date and time</typeRef></itemComponent>
+        </itemDefinition>
+        <itemDefinition name="tProduct">
+          <itemComponent name="product"><typeRef>string</typeRef></itemComponent>
+        </itemDefinition>
+        <itemDefinition name="tRating">
+          <itemComponent name="product"><typeRef>number</typeRef></itemComponent>
+          <itemComponent name="rating"><typeRef>number</typeRef></itemComponent>
+        </itemDefinition>
+        <itemDefinition name="tMember">
+          <itemComponent name="name"><typeRef>string</typeRef></itemComponent>
         </itemDefinition>
       """;
 
