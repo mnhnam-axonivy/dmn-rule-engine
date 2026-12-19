@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.axonivy.com/14.0/project/data-class.json",
+  "simpleName": "TestData",
+  "namespace": "com.axonivy.utils.dmn.rule.engine.test",
+  "fields": [
+    {
+      "name": "customer",
+      "type": "com.axonivy.utils.dmn.rule.engine.test.Customer"
+    },
+    {
+      "name": "amount",
+      "type": "Number"
+    },
+    {
+      "name": "nextStep"
+    },
+    {
+      "name": "labels",
+      "type": "List<String>"
+    }
+  ]
+}
