@@ -64,6 +64,10 @@ class TestDmnResultUtils {
         argumentSet("date", LocalDate.of(2026, 12, 18), "2026-12-18"),
         argumentSet("context", Map.of("discount", new BigDecimal("15")), Map.of("discount", 15)),
         argumentSet("list", List.of(new BigDecimal("1"), new BigDecimal("2")), List.of(1, 2)),
+        argumentSet("array", new int[] {1, 2}, List.of(1, 2)),
+        argumentSet("array in a context", Map.of("tags", new String[] {"a", "b"}), Map.of("tags", List.of("a", "b"))),
+        argumentSet("arrays in a list", List.of(new String[] {"a"}, new String[] {"b"}),
+            List.of(List.of("a"), List.of("b"))),
         argumentSet("none", null, null));
   }
 }
