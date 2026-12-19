@@ -48,6 +48,10 @@ public enum DmnType {
     return feelType.getName();
   }
 
+  public boolean isTemporal() {
+    return this == DATE || this == TIME || this == DATE_AND_TIME;
+  }
+
   /** @return empty for every other type, also for none and for Any */
   public static Optional<DmnType> ofDmn(String name) {
     var feelType = BuiltInTypeUtils.determineTypeFromName(name);
